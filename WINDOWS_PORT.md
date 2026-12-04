@@ -33,7 +33,7 @@ Android-only APIs, Java/Kotlin UI code, and Chaquopy-specific integration must n
 ## Current Windows source layout
 
 - `CMakeLists.txt` — root CMake project and Qt target.
-- `windows/src/` — C++/Qt application, account metadata store, TDLib client, DPAPI secret store, Telegram login dialog, Python process bridge, and map-free location presentation.
+- `windows/src/` — C++/Qt application, account metadata store, TDLib client, DPAPI secret store, Telegram login dialog, saved-session startup, Python process bridge, and map-free location presentation.
 - `windows/plugins/host/plugin_host.py` — Python JSON-lines plugin host.
 - `windows/plugins/` — Python plugin host, example plugin, and host tests.
 
@@ -52,13 +52,13 @@ The Qt path must match the Qt version and compiler kit installed on the machine.
 ## Staged roadmap
 
 1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell — scaffold in place.
-2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, per-account database key generation, and Windows DPAPI protection are implemented in source. Next: restore saved sessions at startup, manage multiple active TDLib clients, and add chat/update synchronization, message history, sending, media, contacts, groups, and channels.
+2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, DPAPI-protected API credentials/database key, and startup restoration for saved account sessions are implemented in source. Next: verify against a real TDLib runtime, expose account switching/removal, and add chat/update synchronization, message history, sending, media, contacts, groups, and channels.
 3. **Desktop UX:** replace placeholder chat list and conversation with live Telegram data; add message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
 4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
 5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
 6. **Packaging and QA:** Windows 10/11 CI, installer/portable package, updates, crash reporting, accessibility, and regression testing.
 
-Each stage is committed independently to `dev1`. The login UI and DPAPI key storage are now connected to the TDLib authorization adapter for a current-run session. This has not yet been tested against a real TDLib runtime or Telegram account. Saved session restoration, multiple-session lifecycle, chat synchronization, and the production plugin sandbox remain unimplemented.
+Each stage is committed independently to `dev1`. The login UI, per-account DPAPI protection, and startup session restoration are implemented in source but have not yet been tested against a real TDLib runtime or Telegram account. The chat list/conversation remain placeholders, message synchronization is not implemented, and the production plugin sandbox remains outstanding.
 
 ## CI behavior
 
