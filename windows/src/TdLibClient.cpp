@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QMimeDatabase>
+#include <QMimeType>
 #include <QStringList>
 #include <QJsonArray>
 #include <QJsonDocument>
