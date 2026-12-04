@@ -15,6 +15,10 @@ add_executable(exteraGram
     windows/src/MainWindow.h
     windows/src/PythonPluginHost.cpp
     windows/src/PythonPluginHost.h
+    windows/src/MapPolicy.cpp
+    windows/src/MapPolicy.h
+    windows/src/LocationPreviewWidget.cpp
+    windows/src/LocationPreviewWidget.h
 )
 
 target_link_libraries(exteraGram PRIVATE Qt6::Widgets)
