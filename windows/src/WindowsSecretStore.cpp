@@ -27,8 +27,8 @@ WindowsSecretStore::WindowsSecretStore(QString directoryPath)
 bool WindowsSecretStore::storeSecret(const QString &accountId, const QByteArray &secret,
                                       QString *error) const {
     if (!validateAccountId(accountId, error)) return false;
-    if (secret.isEmpty()) {
-        setError(error, QStringLiteral("Secret must not be empty"));
+    if (secret.isEmpty() || secret.size() > 4096) {
+        setError(error, QStringLiteral("Secret size must be between 1 byte and 4096 bytes"));
         return false;
     }
 #ifdef Q_OS_WIN
@@ -73,6 +73,10 @@ bool WindowsSecretStore::loadSecret(const QString &accountId, QByteArray *secret
     QFile file(secretPath(accountId));
     if (!file.open(QIODevice::ReadOnly)) {
         setError(error, QStringLiteral("Cannot read protected secret: %1").arg(file.errorString()));
+        return false;
+    }
+    if (file.size() <= 0 || file.size() > 1024 * 1024) {
+        setError(error, QStringLiteral("Protected secret file has an invalid size"));
         return false;
     }
     const QByteArray encryptedBytes = file.readAll();
