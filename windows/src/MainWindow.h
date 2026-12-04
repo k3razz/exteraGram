@@ -51,7 +51,7 @@ private:
     QHash<QString, TdLibClient *> sessionsByAccount_;
     QString activeAccountId_;
     QSet<QString> authorizedSessions_;
-    QHash<qint64, QString> mediaFilePaths_;
-    QSet<qint64> requestedMediaFiles_;
+    QHash<QString, QString> mediaFilePaths_;
+    QSet<QString> requestedMediaFiles_;
     qint64 activeChatId_ = 0;
 };
