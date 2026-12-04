@@ -1,14 +1,70 @@
-name: Windows desktop build and tests
+name: Windows desktop build and release
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish as a stable Release (off = Pre-release)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-desktop-release
+  cancel-in-progress: false
 
 jobs:
   windows-build:
     runs-on: windows-2022
     steps:
-      - name: Check out source
+      - name: Check out source and tags
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next version
+        id: version
+        shell: pwsh
+        run: |
+          git fetch --force --tags
+          $versions = @()
+          foreach ($tag in (git tag --list 'v[0-9]*')) {
+            if ($tag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+              $versions += [PSCustomObject]@{
+                Major = [int]$Matches[1]
+                Minor = [int]$Matches[2]
+                Patch = [int]$Matches[3]
+              }
+            }
+          }
+
+          if ($versions.Count -eq 0) {
+            $major = 1
+            $minor = 0
+            $patch = 0
+          } else {
+            $latest = $versions | Sort-Object Major, Minor, Patch -Descending | Select-Object -First 1
+            $major = $latest.Major
+            $minor = $latest.Minor
+            $patch = $latest.Patch + 1
+
+            if ($patch -gt 9) {
+              $patch = 0
+              $minor++
+            }
+            if ($minor -gt 9) {
+              $minor = 0
+              $major++
+            }
+          }
+
+          $version = "v$major.$minor.$patch"
+          "value=$version" >> $env:GITHUB_OUTPUT
+          "Building version $version"
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -16,9 +72,37 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
+
       - name: Configure
-        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" -DAPP_VERSION="${{ steps.version.outputs.value }}"
+
       - name: Build
         run: cmake --build build --config Release --parallel
+
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package Windows application
+        shell: pwsh
+        run: |
+          $package = "package"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "build/Release/exteraGram.exe" $package
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --compiler-runtime --dir $package "$package/exteraGram.exe"
+          if ($LASTEXITCODE -ne 0) {
+            throw "windeployqt failed with exit code $LASTEXITCODE"
+          }
+          Copy-Item "windows/README.md" "$package/README.md"
+          Compress-Archive -Path "$package/*" -DestinationPath "exteraGram-${{ steps.version.outputs.value }}-windows-x64.zip" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.value }}
+          target_commitish: ${{ github.sha }}
+          name: exteraGram ${{ steps.version.outputs.value }}
+          generate_release_notes: true
+          prerelease: ${{ !inputs.release }}
+          make_latest: ${{ inputs.release }}
+          files: exteraGram-${{ steps.version.outputs.value }}-windows-x64.zip
+          fail_on_unmatched_files: true
