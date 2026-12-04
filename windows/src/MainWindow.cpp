@@ -10,6 +10,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFrame>
+#include <QFileDialog>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -225,8 +226,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     messageInput_->setObjectName("messageInput");
     messageInput_->setPlaceholderText("Write a message…");
     messageInput_->setEnabled(false);
+    attachButton_ = new QPushButton(QStringLiteral("Attach"), composer);
+    attachButton_->setEnabled(false);
     sendButton_ = new QPushButton(QStringLiteral("Send"), composer);
     sendButton_->setEnabled(false);
+    composerLayout->addWidget(attachButton_);
     composerLayout->addWidget(messageInput_, 1);
     composerLayout->addWidget(sendButton_);
     conversationLayout->addWidget(composer);
@@ -245,6 +249,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             item->setHidden(!item->text().contains(query, Qt::CaseInsensitive));
         }
     });
+    connect(attachButton_, &QPushButton::clicked, this, &MainWindow::attachFile);
     connect(sendButton_, &QPushButton::clicked, this, &MainWindow::sendCurrentMessage);
     connect(messageInput_, &QLineEdit::returnPressed, this, &MainWindow::sendCurrentMessage);
 
@@ -416,6 +421,7 @@ void MainWindow::loadChatsForActiveAccount() {
     messageInput_->clear();
     messageInput_->setEnabled(false);
     sendButton_->setEnabled(false);
+    attachButton_->setEnabled(false);
 
     TdLibClient *client = sessionsByAccount_.value(activeAccountId_, nullptr);
     if (!client || !authorizedSessions_.contains(activeAccountId_)) {
@@ -523,6 +529,7 @@ void MainWindow::openChat(QListWidgetItem *item) {
     messageList_->clear();
     messageInput_->setEnabled(true);
     sendButton_->setEnabled(true);
+    attachButton_->setEnabled(true);
     if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
         client->requestChatHistory(activeChatId_);
     }
@@ -550,6 +557,23 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     item->setSizeHint(QSize(0, 52));
     messageList_->addItem(item);
     messageList_->scrollToBottom();
+}
+
+void MainWindow::attachFile() {
+    if (activeChatId_ == 0) {
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("Attach a file"), QString(),
+        QStringLiteral("Images and files (*);;Images (*.jpg *.jpeg *.png *.webp)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    auto *client = sessionsByAccount_.value(activeAccountId_, nullptr);
+    if (!client) {
+        return;
+    }
+    client->sendLocalFile(activeChatId_, path);
 }
 
 void MainWindow::sendCurrentMessage() {
