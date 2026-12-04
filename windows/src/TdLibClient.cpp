@@ -235,6 +235,19 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
     sendRequest(query);
 }
 
+void TdLibClient::downloadFile(qint32 fileId) {
+    if (fileId <= 0) {
+        return;
+    }
+    auto query = request(QStringLiteral("downloadFile"));
+    query.insert(QStringLiteral("file_id"), fileId);
+    query.insert(QStringLiteral("priority"), 1);
+    query.insert(QStringLiteral("offset"), 0);
+    query.insert(QStringLiteral("limit"), 0);
+    query.insert(QStringLiteral("synchronous"), false);
+    sendRequest(query);
+}
+
 void TdLibClient::logOut() {
     sendRequest(request(QStringLiteral("logOut")));
 }
