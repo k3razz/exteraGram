@@ -4,7 +4,7 @@ Native Windows desktop client built with C++20 and Qt 6, using CMake and followi
 
 ## Source layout
 
-- `src/` — Qt application shell and C++ services.
+- `src/` — Qt application shell and C++ services, including a persistent light/dark appearance setting.
 - `plugins/host/plugin_host.py` — Python plugin process and JSON-lines protocol.
 - `plugins/tests/` — unit tests for plugin manifest validation and loading.
 - `src/MapPolicy.*` and `src/LocationPreviewWidget.*` — location coordinates without loading map content.
