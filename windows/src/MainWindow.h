@@ -1,11 +1,15 @@
 #pragma once
 
+#include <QHash>
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
 
 class QListWidget;
 class QLineEdit;
+class QPushButton;
+class QJsonObject;
+class QListWidgetItem;
 class QLabel;
 class QMenu;
 class AccountStore;
@@ -21,14 +25,27 @@ public:
 private:
     void refreshAccountMenu();
     void restoreSavedSessions();
+    void attachSession(const QString &accountId, TdLibClient *client);
+    void loadChatsForActiveAccount();
+    void handleTdUpdate(const QString &accountId, const QJsonObject &update);
+    void handleTdResponse(const QString &accountId, const QJsonObject &response);
+    void openChat(QListWidgetItem *item);
+    void appendMessage(const QJsonObject &message);
+    void sendCurrentMessage();
 
     QListWidget *chatList_ = nullptr;
     QLineEdit *search_ = nullptr;
     QLabel *conversationTitle_ = nullptr;
     QLabel *accountStatus_ = nullptr;
+    QListWidget *messageList_ = nullptr;
+    QLineEdit *messageInput_ = nullptr;
+    QPushButton *sendButton_ = nullptr;
     QMenu *accountsMenu_ = nullptr;
     AccountStore *accountStore_ = nullptr;
     WindowsSecretStore *secretStore_ = nullptr;
     QString dataDirectory_;
     QVector<TdLibClient *> sessions_;
+    QHash<QString, TdLibClient *> sessionsByAccount_;
+    QString activeAccountId_;
+    qint64 activeChatId_ = 0;
 };
