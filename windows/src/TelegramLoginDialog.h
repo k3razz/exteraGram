@@ -1,10 +1,10 @@
 #pragma once
 
+#include <QByteArray>
 #include <QDialog>
 #include <QString>
 
-#include "AccountStore.h"
-
+class QJsonObject;
 class QLabel;
 class AccountStore;
 class WindowsSecretStore;
