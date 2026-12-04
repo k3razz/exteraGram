@@ -13,6 +13,8 @@ add_executable(exteraGram
     windows/src/main.cpp
     windows/src/AccountStore.cpp
     windows/src/AccountStore.h
+    windows/src/TdLibClient.cpp
+    windows/src/TdLibClient.h
     windows/src/MainWindow.cpp
     windows/src/MainWindow.h
     windows/src/PythonPluginHost.cpp
@@ -64,3 +66,12 @@ add_executable(AccountStoreTests
 target_link_libraries(AccountStoreTests PRIVATE Qt6::Core)
 target_include_directories(AccountStoreTests PRIVATE windows/src)
 add_test(NAME AccountStoreTests COMMAND AccountStoreTests)
+
+add_executable(TdLibClientTests
+    windows/tests/TdLibClientTests.cpp
+    windows/src/TdLibClient.cpp
+    windows/src/TdLibClient.h
+)
+target_link_libraries(TdLibClientTests PRIVATE Qt6::Core)
+target_include_directories(TdLibClientTests PRIVATE windows/src)
+add_test(NAME TdLibClientTests COMMAND TdLibClientTests)
