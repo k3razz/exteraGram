@@ -66,8 +66,7 @@ void TdLibClient::sendPhoneNumber(const QString &phoneNumber) {
         return;
     }
     auto query = request(QStringLiteral("setAuthenticationPhoneNumber"));
-    query.insert(QStringLiteral("phone_number"), phoneNumber);
-    query.insert(QStringLiteral("settings"), QJsonObject());
+    query.insert(QStringLiteral("phone_number"), phoneNumber.trimmed());
     sendRequest(query);
 }
 
@@ -77,7 +76,7 @@ void TdLibClient::submitCode(const QString &code) {
         return;
     }
     auto query = request(QStringLiteral("checkAuthenticationCode"));
-    query.insert(QStringLiteral("code"), code);
+    query.insert(QStringLiteral("code"), code.trimmed());
     sendRequest(query);
 }
 
@@ -224,9 +223,6 @@ void TdLibClient::sendRequest(const QJsonObject &query) {
     if (client_ && sendFunction_) {
         sendFunction_(client_, json.constData());
     }
-}
-
-void TdLibClient::handleUpdate(const QJsonObject &) {
 }
 
 void TdLibClient::sendTdlibParameters() {
