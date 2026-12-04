@@ -36,6 +36,7 @@
 namespace {
 constexpr int ChatIdRole = Qt::UserRole;
 constexpr int AccountIdRole = Qt::UserRole + 1;
+constexpr int MediaFileIdRole = Qt::UserRole + 2;
 
 qint64 jsonInt64(const QJsonValue &value) {
     return value.toVariant().toLongLong();
@@ -507,21 +508,20 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
             return;
         }
         const QString path = local.value(QStringLiteral("path")).toString();
-        const qint64 messageId = mediaFileToMessage_.value(fileId, 0);
-        if (path.isEmpty() || messageId == 0) {
+        if (path.isEmpty()) {
             return;
         }
+        mediaFilePaths_.insert(fileId, path);
+        const QPixmap preview(path);
         for (int index = 0; index < messageList_->count(); ++index) {
             QListWidgetItem *item = messageList_->item(index);
-            if (jsonInt64(item->data(Qt::UserRole)) == messageId) {
-                const QPixmap preview(path);
+            if (jsonInt64(item->data(MediaFileIdRole)) == fileId) {
                 if (!preview.isNull()) {
                     item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
                                                        Qt::SmoothTransformation)));
                 } else {
                     item->setToolTip(path);
                 }
-                break;
             }
         }
     }
@@ -586,14 +586,6 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     const QString time = timestamp > 0
         ? QDateTime::fromSecsSinceEpoch(timestamp).toLocalTime().toString(QStringLiteral("HH:mm"))
         : QString();
-    auto *item = new QListWidgetItem(QStringLiteral("%1  %2\n%3").arg(sender, time, body));
-    item->setData(Qt::UserRole, QVariant::fromValue<qlonglong>(messageId));
-    item->setTextAlignment(outgoing ? (Qt::AlignRight | Qt::AlignVCenter)
-                                    : (Qt::AlignLeft | Qt::AlignVCenter));
-    item->setSizeHint(QSize(0, 52));
-    messageList_->addItem(item);
-    messageList_->scrollToBottom();
-
     const QJsonObject content = message.value(QStringLiteral("content")).toObject();
     const QString contentType = content.value(QStringLiteral("@type")).toString();
     qint64 fileId = 0;
@@ -609,11 +601,29 @@ void MainWindow::appendMessage(const QJsonObject &message) {
             }
         }
     }
-    if (fileId > 0 && !requestedMediaFiles_.contains(fileId)) {
-        requestedMediaFiles_.insert(fileId);
-        mediaFileToMessage_.insert(fileId, messageId);
-        if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
-            client->downloadFile(static_cast<qint32>(fileId));
+
+    auto *item = new QListWidgetItem(QStringLiteral("%1  %2\n%3").arg(sender, time, body));
+    item->setData(Qt::UserRole, QVariant::fromValue<qlonglong>(messageId));
+    item->setData(MediaFileIdRole, QVariant::fromValue<qlonglong>(fileId));
+    item->setTextAlignment(outgoing ? (Qt::AlignRight | Qt::AlignVCenter)
+                                    : (Qt::AlignLeft | Qt::AlignVCenter));
+    item->setSizeHint(QSize(0, fileId > 0 ? 140 : 52));
+    messageList_->addItem(item);
+    messageList_->scrollToBottom();
+
+    if (fileId > 0) {
+        const QString cachedPath = mediaFilePaths_.value(fileId);
+        if (!cachedPath.isEmpty()) {
+            const QPixmap preview(cachedPath);
+            if (!preview.isNull()) {
+                item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
+                                                   Qt::SmoothTransformation)));
+            }
+        } else if (!requestedMediaFiles_.contains(fileId)) {
+            requestedMediaFiles_.insert(fileId);
+            if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
+                client->downloadFile(static_cast<qint32>(fileId));
+            }
         }
     }
 }
