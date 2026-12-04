@@ -44,8 +44,8 @@ bool PythonPluginHost::sendMessage(const QByteArray &jsonLine) {
         return false;
     }
     QByteArray message = jsonLine;
-    if (!message.endsWith('\\n')) {
-        message.append('\\n');
+    if (!message.endsWith('\n')) {
+        message.append('\n');
     }
     return process_.write(message) == message.size();
 }
