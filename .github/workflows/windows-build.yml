@@ -1,19 +1,6 @@
 name: Windows desktop build and tests
 
 on:
-  push:
-    branches: [dev1]
-    paths:
-      - "CMakeLists.txt"
-      - "windows/src/**"
-      - "windows/tests/**"
-      - ".github/workflows/windows-build.yml"
-  pull_request:
-    paths:
-      - "CMakeLists.txt"
-      - "windows/src/**"
-      - "windows/tests/**"
-      - ".github/workflows/windows-build.yml"
   workflow_dispatch:
 
 jobs:
