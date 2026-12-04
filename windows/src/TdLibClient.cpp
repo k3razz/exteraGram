@@ -1,6 +1,7 @@
 #include "TdLibClient.h"
 
 #include <QDir>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMutexLocker>
@@ -131,6 +132,55 @@ void TdLibClient::requestCurrentUser() {
     sendRequest(request(QStringLiteral("getMe")));
 }
 
+void TdLibClient::loadMainChatList() {
+    auto query = request(QStringLiteral("loadChats"));
+    QJsonObject chatList;
+    chatList.insert(QStringLiteral("@type"), QStringLiteral("chatListMain"));
+    query.insert(QStringLiteral("chat_list"), chatList);
+    query.insert(QStringLiteral("limit"), 100);
+    sendRequest(query);
+}
+
+void TdLibClient::requestChatHistory(qint64 chatId) {
+    if (chatId == 0) {
+        return;
+    }
+    auto query = request(QStringLiteral("getChatHistory"));
+    query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
+    query.insert(QStringLiteral("from_message_id"), 0);
+    query.insert(QStringLiteral("offset"), 0);
+    query.insert(QStringLiteral("limit"), 50);
+    query.insert(QStringLiteral("only_local"), false);
+    sendRequest(query);
+}
+
+void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
+    const QString trimmed = text.trimmed();
+    if (chatId == 0 || trimmed.isEmpty()) {
+        return;
+    }
+    auto query = request(QStringLiteral("sendMessage"));
+    query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
+    query.insert(QStringLiteral("reply_to"), QJsonObject{{QStringLiteral("@type"),
+                                                          QStringLiteral("inputMessageReplyToMessage")},
+                                                         {QStringLiteral("message_id"), 0}});
+    query.insert(QStringLiteral("options"), QJsonObject{{QStringLiteral("@type"),
+                                                          QStringLiteral("messageSendOptions")}});
+    QJsonObject formattedText;
+    formattedText.insert(QStringLiteral("@type"), QStringLiteral("formattedText"));
+    formattedText.insert(QStringLiteral("text"), trimmed);
+    formattedText.insert(QStringLiteral("entities"), QJsonArray{});
+    QJsonObject inputText;
+    inputText.insert(QStringLiteral("@type"), QStringLiteral("inputMessageText"));
+    inputText.insert(QStringLiteral("text"), formattedText);
+    inputText.insert(QStringLiteral("clear_draft"), true);
+    inputText.insert(QStringLiteral("link_preview_options"),
+                     QJsonObject{{QStringLiteral("@type"), QStringLiteral("linkPreviewOptions")},
+                                 {QStringLiteral("is_disabled"), false}});
+    query.insert(QStringLiteral("input_message_content"), inputText);
+    sendRequest(query);
+}
+
 void TdLibClient::logOut() {
     sendRequest(request(QStringLiteral("logOut")));
 }
@@ -208,6 +258,9 @@ void TdLibClient::run() {
             emit errorOccurred(message);
         } else if (updateType == QStringLiteral("user")) {
             emit currentUserReceived(update);
+        }
+        if (update.contains(QStringLiteral("@extra"))) {
+            emit responseReceived(update);
         }
         emit updateReceived(update);
     }
