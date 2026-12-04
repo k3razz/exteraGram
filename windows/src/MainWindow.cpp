@@ -214,6 +214,7 @@ void MainWindow::refreshAccountMenu() {
             const QString label = account.displayName.isEmpty()
                 ? account.phoneNumber : account.displayName;
             auto *accountAction = accountsMenu_->addAction(label);
+            accountAction->setData(account.id);
             accountAction->setCheckable(true);
             accountAction->setChecked(account.id == accountStore_->activeAccountId());
             connect(accountAction, &QAction::triggered, this, [this, account] {
@@ -226,7 +227,11 @@ void MainWindow::refreshAccountMenu() {
                     accountStatus_->setText(account.displayName.isEmpty()
                         ? account.phoneNumber : account.displayName);
                 }
-                refreshAccountMenu();
+                for (QAction *action : accountsMenu_->actions()) {
+                    if (!action->data().toString().isEmpty()) {
+                        action->setChecked(action->data().toString() == account.id);
+                    }
+                }
             });
         }
     }
@@ -277,6 +282,8 @@ void MainWindow::restoreSavedSessions() {
         configuration.filesDirectory = dataDirectory_ + QStringLiteral("/files/") + account.id;
         configuration.databaseEncryptionKey = databaseKey;
         TdLibClient *client = new TdLibClient(configuration, this);
+        databaseKey.fill('\0');
+        databaseKey.clear();
         configuration.databaseEncryptionKey.fill('\0');
         sessions_.push_back(client);
 
