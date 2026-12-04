@@ -276,6 +276,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setCentralWidget(root);
 
     connect(chatList_, &QListWidget::itemClicked, this, &MainWindow::openChat);
+    connect(chatList_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+        QScrollBar *bar = chatList_->verticalScrollBar();
+        if (bar && value >= bar->maximum() - 3) {
+            loadMoreChats();
+        }
+    });
     connect(messageList_, &QListWidget::itemDoubleClicked, this, &MainWindow::openAttachment);
     connect(loadOlderButton_, &QPushButton::clicked, this, &MainWindow::loadOlderMessages);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString &query) {
@@ -449,6 +455,8 @@ void MainWindow::attachSession(const QString &accountId, TdLibClient *client, bo
 }
 
 void MainWindow::loadChatsForActiveAccount() {
+    chatListLoading_ = false;
+    chatListHasMore_ = true;
     chatList_->clear();
     messageList_->clear();
     activeChatId_ = 0;
@@ -462,6 +470,19 @@ void MainWindow::loadChatsForActiveAccount() {
     if (!client || !authorizedSessions_.contains(activeAccountId_)) {
         return;
     }
+    chatListLoading_ = true;
+    client->loadMainChatList();
+}
+
+void MainWindow::loadMoreChats() {
+    if (chatListLoading_ || !chatListHasMore_ || !authorizedSessions_.contains(activeAccountId_)) {
+        return;
+    }
+    TdLibClient *client = sessionsByAccount_.value(activeAccountId_, nullptr);
+    if (!client) {
+        return;
+    }
+    chatListLoading_ = true;
     client->loadMainChatList();
 }
 
@@ -573,6 +594,14 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
     }
     const QString extra = response.value(QStringLiteral("@extra")).toString();
     const QString type = response.value(QStringLiteral("@type")).toString();
+    if (extra == QStringLiteral("load_chats")) {
+        chatListLoading_ = false;
+        if (type == QStringLiteral("error")
+            && response.value(QStringLiteral("code")).toInt() == 404) {
+            chatListHasMore_ = false;
+        }
+        return;
+    }
     if (type == QStringLiteral("messages") && extra.startsWith(QStringLiteral("history:"))) {
         const QStringList parts = extra.split(QLatin1Char(':'));
         bool chatOk = false;
