@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QMimeDatabase>
 #include <QStringList>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -145,17 +146,17 @@ void TdLibClient::loadMainChatList() {
     sendRequest(query);
 }
 
-void TdLibClient::requestChatHistory(qint64 chatId) {
+void TdLibClient::requestChatHistory(qint64 chatId, qint64 fromMessageId) {
     if (chatId == 0) {
         return;
     }
     auto query = request(QStringLiteral("getChatHistory"));
     query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
-    query.insert(QStringLiteral("from_message_id"), 0);
+    query.insert(QStringLiteral("from_message_id"), static_cast<double>(fromMessageId));
     query.insert(QStringLiteral("offset"), 0);
     query.insert(QStringLiteral("limit"), 50);
     query.insert(QStringLiteral("only_local"), false);
-    query.insert(QStringLiteral("@extra"), QStringLiteral("history:%1").arg(chatId));
+    query.insert(QStringLiteral("@extra"), QStringLiteral("history:%1:%2").arg(chatId).arg(fromMessageId));
     sendRequest(query);
 }
 
@@ -206,6 +207,9 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
     inputFile.insert(QStringLiteral("path"), fileInfo.absoluteFilePath());
 
     QJsonObject inputContent;
+    const QMimeType mimeType = QMimeDatabase().mimeTypeForFile(
+        fileInfo.fileName(), QMimeDatabase::MatchExtension);
+    const QString mimeName = mimeType.name();
     if (supportedPhoto) {
         inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessagePhoto"));
         inputContent.insert(QStringLiteral("photo"), inputFile);
@@ -217,6 +221,29 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
         inputContent.insert(QStringLiteral("show_caption_above_media"), false);
         inputContent.insert(QStringLiteral("self_destruct_type"), QJsonValue(QJsonValue::Null));
         inputContent.insert(QStringLiteral("has_spoiler"), false);
+    } else if (mimeName.startsWith(QStringLiteral("video/"))) {
+        inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessageVideo"));
+        inputContent.insert(QStringLiteral("video"), inputFile);
+        inputContent.insert(QStringLiteral("thumbnail"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("cover"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("start_timestamp"), 0);
+        inputContent.insert(QStringLiteral("added_sticker_file_ids"), QJsonArray{});
+        inputContent.insert(QStringLiteral("duration"), 0);
+        inputContent.insert(QStringLiteral("width"), 0);
+        inputContent.insert(QStringLiteral("height"), 0);
+        inputContent.insert(QStringLiteral("supports_streaming"), true);
+        inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("show_caption_above_media"), false);
+        inputContent.insert(QStringLiteral("self_destruct_type"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("has_spoiler"), false);
+    } else if (mimeName.startsWith(QStringLiteral("audio/"))) {
+        inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessageAudio"));
+        inputContent.insert(QStringLiteral("audio"), inputFile);
+        inputContent.insert(QStringLiteral("album_cover_thumbnail"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("duration"), 0);
+        inputContent.insert(QStringLiteral("title"), fileInfo.completeBaseName().left(64));
+        inputContent.insert(QStringLiteral("performer"), QString());
+        inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
     } else {
         inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessageDocument"));
         inputContent.insert(QStringLiteral("document"), inputFile);
@@ -224,7 +251,6 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
         inputContent.insert(QStringLiteral("disable_content_type_detection"), false);
         inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
     }
-
     auto query = request(QStringLiteral("sendMessage"));
     query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
     query.insert(QStringLiteral("topic_id"), QJsonValue(QJsonValue::Null));
