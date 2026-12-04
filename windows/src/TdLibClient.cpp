@@ -163,11 +163,10 @@ void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
     }
     auto query = request(QStringLiteral("sendMessage"));
     query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
-    query.insert(QStringLiteral("reply_to"), QJsonObject{{QStringLiteral("@type"),
-                                                          QStringLiteral("inputMessageReplyToMessage")},
-                                                         {QStringLiteral("message_id"), 0}});
-    query.insert(QStringLiteral("options"), QJsonObject{{QStringLiteral("@type"),
-                                                          QStringLiteral("messageSendOptions")}});
+    query.insert(QStringLiteral("topic_id"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("reply_to"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("options"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("reply_markup"), QJsonValue(QJsonValue::Null));
     QJsonObject formattedText;
     formattedText.insert(QStringLiteral("@type"), QStringLiteral("formattedText"));
     formattedText.insert(QStringLiteral("text"), trimmed);
@@ -176,9 +175,7 @@ void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
     inputText.insert(QStringLiteral("@type"), QStringLiteral("inputMessageText"));
     inputText.insert(QStringLiteral("text"), formattedText);
     inputText.insert(QStringLiteral("clear_draft"), true);
-    inputText.insert(QStringLiteral("link_preview_options"),
-                     QJsonObject{{QStringLiteral("@type"), QStringLiteral("linkPreviewOptions")},
-                                 {QStringLiteral("is_disabled"), false}});
+    inputText.insert(QStringLiteral("link_preview_options"), QJsonValue(QJsonValue::Null));
     query.insert(QStringLiteral("input_message_content"), inputText);
     query.insert(QStringLiteral("@extra"), QStringLiteral("send:%1").arg(chatId));
     sendRequest(query);
