@@ -7,7 +7,6 @@
 #include <QString>
 #include <QThread>
 
-
 class QJsonObject;
 
 struct TdLibConfiguration {
@@ -34,6 +33,7 @@ public:
     void submitEmailAddress(const QString &email);
     void submitEmailCode(const QString &code);
     void registerUser(const QString &firstName, const QString &lastName);
+    void requestCurrentUser();
     void logOut();
     void closeClient();
 
@@ -43,6 +43,7 @@ public:
 signals:
     void authorizationStateChanged(const QString &state);
     void updateReceived(const QJsonObject &update);
+    void currentUserReceived(const QJsonObject &user);
     void errorOccurred(const QString &message);
     void clientClosed();
 
