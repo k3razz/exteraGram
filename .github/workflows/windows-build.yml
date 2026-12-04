@@ -1,0 +1,37 @@
+name: Windows desktop build and tests
+
+on:
+  push:
+    branches: [dev1]
+    paths:
+      - "CMakeLists.txt"
+      - "windows/src/**"
+      - "windows/tests/**"
+      - ".github/workflows/windows-build.yml"
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "windows/src/**"
+      - "windows/tests/**"
+      - ".github/workflows/windows-build.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-build:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.2"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure
