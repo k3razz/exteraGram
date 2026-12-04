@@ -35,6 +35,10 @@ private:
     void sendCurrentMessage();
     void attachFile();
     void openAttachment(QListWidgetItem *item);
+    void loadOlderMessages();
+    void sortChatList();
+    void applyChatPosition(qint64 chatId, const QJsonObject &position);
+    void appendMessage(const QJsonObject &message, bool prepend = false);
 
     QListWidget *chatList_ = nullptr;
     QLineEdit *search_ = nullptr;
@@ -44,6 +48,7 @@ private:
     QLineEdit *messageInput_ = nullptr;
     QPushButton *sendButton_ = nullptr;
     QPushButton *attachButton_ = nullptr;
+    QPushButton *loadOlderButton_ = nullptr;
     QMenu *accountsMenu_ = nullptr;
     AccountStore *accountStore_ = nullptr;
     WindowsSecretStore *secretStore_ = nullptr;
@@ -54,5 +59,7 @@ private:
     QSet<QString> authorizedSessions_;
     QHash<QString, QString> mediaFilePaths_;
     QSet<QString> requestedMediaFiles_;
+    bool historyLoading_ = false;
+    bool historyHasMore_ = false;
     qint64 activeChatId_ = 0;
 };
