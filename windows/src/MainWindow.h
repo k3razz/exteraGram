@@ -34,6 +34,7 @@ private:
     void appendMessage(const QJsonObject &message);
     void sendCurrentMessage();
     void attachFile();
+    void openAttachment(QListWidgetItem *item);
 
     QListWidget *chatList_ = nullptr;
     QLineEdit *search_ = nullptr;
