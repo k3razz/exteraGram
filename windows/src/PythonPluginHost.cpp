@@ -39,6 +39,17 @@ bool PythonPluginHost::isRunning() const {
     return process_.state() == QProcess::Running;
 }
 
+bool PythonPluginHost::sendMessage(const QByteArray &jsonLine) {
+    if (process_.state() != QProcess::Running) {
+        return false;
+    }
+    QByteArray message = jsonLine;
+    if (!message.endsWith('\\n')) {
+        message.append('\\n');
+    }
+    return process_.write(message) == message.size();
+}
+
 void PythonPluginHost::readStandardOutput() {
     pending_.append(process_.readAllStandardOutput());
     while (true) {
