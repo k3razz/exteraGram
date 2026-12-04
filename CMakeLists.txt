@@ -11,7 +11,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Gui)
 
 add_executable(exteraGram
     windows/src/main.cpp
@@ -80,7 +80,7 @@ add_executable(TdLibClientTests
     windows/src/TdLibClient.cpp
     windows/src/TdLibClient.h
 )
-target_link_libraries(TdLibClientTests PRIVATE Qt6::Core)
+target_link_libraries(TdLibClientTests PRIVATE Qt6::Core Qt6::Gui)
 target_include_directories(TdLibClientTests PRIVATE windows/src)
 add_test(NAME TdLibClientTests COMMAND TdLibClientTests)
 
