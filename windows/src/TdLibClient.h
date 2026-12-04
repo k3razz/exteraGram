@@ -34,6 +34,9 @@ public:
     void submitEmailCode(const QString &code);
     void registerUser(const QString &firstName, const QString &lastName);
     void requestCurrentUser();
+    void loadMainChatList();
+    void requestChatHistory(qint64 chatId);
+    void sendTextMessage(qint64 chatId, const QString &text);
     void logOut();
     void closeClient();
 
@@ -44,6 +47,7 @@ signals:
     void authorizationStateChanged(const QString &state);
     void updateReceived(const QJsonObject &update);
     void currentUserReceived(const QJsonObject &user);
+    void responseReceived(const QJsonObject &response);
     void errorOccurred(const QString &message);
     void clientClosed();
 
