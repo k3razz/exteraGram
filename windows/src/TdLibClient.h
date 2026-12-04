@@ -14,7 +14,7 @@ struct TdLibConfiguration {
     QString libraryPath = QStringLiteral("tdjson");
     QString databaseDirectory;
     QString filesDirectory;
-    QString databaseEncryptionKey;
+    QByteArray databaseEncryptionKey;
     qint32 apiId = 0;
     QString apiHash;
     QString applicationVersion = QStringLiteral("0.1.0");
