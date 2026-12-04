@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "AccountStore.h"
+#include "TdLibClient.h"
 #include "TelegramLoginDialog.h"
 #include "WindowsSecretStore.h"
 
@@ -9,6 +10,8 @@
 #include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -139,6 +142,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
     }
     sidebarLayout->addWidget(accountStatus_);
+    restoreSavedSessions();
 
     search_ = new QLineEdit(sidebar);
     search_->setPlaceholderText("Search");
@@ -209,6 +213,91 @@ void MainWindow::refreshAccountMenu() {
                 ? account.phoneNumber : account.displayName;
             auto *accountAction = accountsMenu_->addAction(label);
             accountAction->setEnabled(false);
+        }
+    }
+}
+
+void MainWindow::restoreSavedSessions() {
+    if (!accountStore_ || !secretStore_) {
+        return;
+    }
+
+    for (const AccountInfo &account : accountStore_->accounts()) {
+        QByteArray protectedPayload;
+        QString error;
+        if (!secretStore_->loadSecret(account.id, &protectedPayload, &error)) {
+            if (account.id == accountStore_->activeAccountId()) {
+                accountStatus_->setText(QStringLiteral("Saved account key unavailable"));
+            }
+            continue;
+        }
+
+        QJsonParseError parseError{};
+        const QJsonDocument document = QJsonDocument::fromJson(protectedPayload, &parseError);
+        protectedPayload.fill('\0');
+        protectedPayload.clear();
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            if (account.id == accountStore_->activeAccountId()) {
+                accountStatus_->setText(QStringLiteral("Saved account settings are invalid"));
+            }
+            continue;
+        }
+
+        const QJsonObject settings = document.object();
+        const int apiId = settings.value(QStringLiteral("api_id")).toInt();
+        const QString apiHash = settings.value(QStringLiteral("api_hash")).toString();
+        const QByteArray databaseKey = QByteArray::fromBase64(
+            settings.value(QStringLiteral("database_key")).toString().toLatin1());
+        if (apiId <= 0 || apiHash.isEmpty() || databaseKey.size() != 32) {
+            if (account.id == accountStore_->activeAccountId()) {
+                accountStatus_->setText(QStringLiteral("Saved account credentials are incomplete"));
+            }
+            continue;
+        }
+
+        TdLibConfiguration configuration;
+        configuration.apiId = apiId;
+        configuration.apiHash = apiHash;
+        configuration.databaseDirectory = dataDirectory_ + QStringLiteral("/tdlib/") + account.id;
+        configuration.filesDirectory = dataDirectory_ + QStringLiteral("/files/") + account.id;
+        configuration.databaseEncryptionKey = databaseKey;
+        TdLibClient *client = new TdLibClient(configuration, this);
+        configuration.databaseEncryptionKey.fill('\0');
+        sessions_.push_back(client);
+
+        connect(client, &TdLibClient::authorizationStateChanged, this,
+                [this, client, account](const QString &state) {
+                    if (state == QStringLiteral("authorizationStateReady")) {
+                        client->requestCurrentUser();
+                    } else if (state == QStringLiteral("authorizationStateWaitPhoneNumber")
+                               && account.id == accountStore_->activeAccountId()) {
+                        accountStatus_->setText(QStringLiteral("Sign in again to restore %1").arg(account.displayName));
+                    }
+                });
+        connect(client, &TdLibClient::currentUserReceived, this,
+                [this, account](const QJsonObject &user) {
+                    if (account.id != accountStore_->activeAccountId()) {
+                        return;
+                    }
+                    const QString first = user.value(QStringLiteral("first_name")).toString();
+                    const QString last = user.value(QStringLiteral("last_name")).toString();
+                    const QString name = (first + QLatin1Char(' ') + last).trimmed();
+                    accountStatus_->setText(name.isEmpty() ? account.phoneNumber : name);
+                });
+        connect(client, &TdLibClient::errorOccurred, this,
+                [this, account](const QString &message) {
+                    if (account.id == accountStore_->activeAccountId()) {
+                        accountStatus_->setText(QStringLiteral("Telegram connection error"));
+                    }
+                    Q_UNUSED(message);
+                });
+
+        if (!client->startClient(&error)) {
+            client->deleteLater();
+            sessions_.removeLast();
+            if (account.id == accountStore_->activeAccountId()) {
+                accountStatus_->setText(QStringLiteral("Could not start Telegram session"));
+            }
         }
     }
 }
