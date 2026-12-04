@@ -4,7 +4,7 @@ Native Windows desktop client built with C++20 and Qt 6, using CMake and followi
 
 ## Source layout
 
-- `src/` — Qt application shell and C++ services, including persistent appearance settings, account metadata storage, asynchronous TDLib JSON client, Windows DPAPI secret storage, and Telegram login dialog.
+- `src/` — Qt application shell and C++ services, including persistent appearance settings, account metadata storage, asynchronous TDLib JSON client, Windows DPAPI secret storage, Telegram login dialog, and saved-session restoration.
 - `tests/WindowsSecretStoreTests.cpp` — per-user protected-secret roundtrip test.
 - `tests/TdLibClientTests.cpp` — login input validation tests.
 - `tests/AccountStoreTests.cpp` — account persistence, validation, and switching tests.
@@ -15,15 +15,15 @@ Native Windows desktop client built with C++20 and Qt 6, using CMake and followi
 
 The Android exteraGram project remains the feature reference. See [the porting plan](../WINDOWS_PORT.md) for architecture, feature-parity requirements, build instructions, and roadmap.
 
-The Windows edition intentionally does not load map tiles, Google Maps, static map images, or embedded map pages. Location messages can still display coordinates and an optional text address. The TDLib transport is loaded at runtime as `tdjson.dll`; a matching TDLib binary and your own Telegram API ID/hash are required. The account login dialog now drives Telegram's phone, code, email, two-step password, and registration authorization states. It generates a per-account database key and protects it with Windows DPAPI before starting TDLib. Account metadata is stored separately from the protected key. The authenticated TDLib client remains alive for the current application run.
+The Windows edition intentionally does not load map tiles, Google Maps, static map images, or embedded map pages. Location messages can still display coordinates and an optional text address. The TDLib transport is loaded at runtime as `tdjson.dll`; a matching TDLib binary and your own Telegram API ID/hash are required. The account login dialog drives Telegram's phone, code, email, two-step password, and registration authorization states. It generates a per-account database key and protects the key together with the API credentials using Windows DPAPI. Account metadata is stored separately from those protected settings.
 
-Saved account metadata and DPAPI keys are created, but automatic restoration of multiple sessions after restarting the app is not implemented yet. The login flow has not yet been tested against a real TDLib binary or Telegram account. The current chat list and conversation view are still placeholders; message synchronization, chat history, sending, media, contacts, groups, and channels are not implemented. Production plugin isolation is also not implemented.
+At startup the app attempts to restore each saved account by loading its DPAPI-protected settings and starting a TDLib client for its own database/files directories. Multiple saved sessions are started independently; the selected account name is shown in the sidebar. Session restoration has not yet been tested against a real TDLib binary or Telegram account. The current chat list and conversation view are still placeholders; message synchronization, chat history, sending, media, contacts, groups, and channels are not implemented. Production plugin isolation is also not implemented.
 
 ## Telegram client core
 
 `TdLibClient` wraps TDLib's asynchronous JSON C interface in a dedicated `QThread`. It loads `tdjson` at runtime and handles authorization states for initial parameters, phone number, code, email address/code, two-step verification password, registration, and ready/closed states. It exposes `getMe` after authorization, logout, and client shutdown requests. Incoming TDLib updates and errors are surfaced as Qt signals. The database key is zeroed in the adapter after TDLib parameters are sent and again during destruction.
 
-Use **Accounts → Add Telegram account** to start the authorization dialog. The dialog asks locally for your Telegram API ID/hash; these values are not embedded in source code or sent to this repository. Obtain application credentials through Telegram's official developer portal. The generated database key is stored through Windows DPAPI under the current Windows user. TDLib is distributed under the Boost Software License, and its license/attribution must accompany any bundled binary.
+Use **Accounts → Add Telegram account** to start the authorization dialog. The dialog asks locally for your Telegram API ID/hash; these values are not embedded in source code or sent to this repository. Obtain application credentials through Telegram's official developer portal. The generated database key and API credentials are stored in a DPAPI-protected per-account blob under the current Windows user. TDLib is distributed under the Boost Software License, and its license/attribution must accompany any bundled binary.
 
 The adapter has unit coverage for phone-number and authentication-code input validation. It has not yet been exercised against a real TDLib binary or Telegram account.
 
@@ -42,7 +42,7 @@ When Python 3 is found by CMake, the same suite is registered as `PythonPluginHo
 
 ## Account metadata store
 
-`AccountStore` saves account metadata as versioned JSON using `QSaveFile` for atomic replacement. It validates entries, rejects duplicate IDs and invalid active-account references, and supports adding, removing, and switching accounts. It deliberately excludes Telegram authorization keys and tokens; the TDLib database key is stored separately through `WindowsSecretStore`.
+`AccountStore` saves account metadata as versioned JSON using `QSaveFile` for atomic replacement. It validates entries, rejects duplicate IDs and invalid active-account references, and supports adding, removing, and switching accounts. It deliberately excludes Telegram authorization keys and tokens; API credentials and the TDLib database key are stored separately through `WindowsSecretStore`.
 
 ## CI
 
