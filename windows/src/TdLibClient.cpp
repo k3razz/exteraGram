@@ -157,8 +157,7 @@ void TdLibClient::requestChatHistory(qint64 chatId) {
 }
 
 void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
-    const QString trimmed = text.trimmed();
-    if (chatId == 0 || trimmed.isEmpty()) {
+    if (chatId == 0 || text.trimmed().isEmpty()) {
         return;
     }
     auto query = request(QStringLiteral("sendMessage"));
@@ -169,7 +168,7 @@ void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
     query.insert(QStringLiteral("reply_markup"), QJsonValue(QJsonValue::Null));
     QJsonObject formattedText;
     formattedText.insert(QStringLiteral("@type"), QStringLiteral("formattedText"));
-    formattedText.insert(QStringLiteral("text"), trimmed);
+    formattedText.insert(QStringLiteral("text"), text);
     formattedText.insert(QStringLiteral("entities"), QJsonArray{});
     QJsonObject inputText;
     inputText.insert(QStringLiteral("@type"), QStringLiteral("inputMessageText"));
