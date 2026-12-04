@@ -1,6 +1,7 @@
 #include "TdLibClient.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -176,6 +177,54 @@ void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
     inputText.insert(QStringLiteral("clear_draft"), true);
     inputText.insert(QStringLiteral("link_preview_options"), QJsonValue(QJsonValue::Null));
     query.insert(QStringLiteral("input_message_content"), inputText);
+    query.insert(QStringLiteral("@extra"), QStringLiteral("send:%1").arg(chatId));
+    sendRequest(query);
+}
+
+void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
+    const QFileInfo fileInfo(filePath);
+    if (chatId == 0 || !fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
+        emit errorOccurred(QStringLiteral("The selected file cannot be read"));
+        return;
+    }
+
+    const QString suffix = fileInfo.suffix().toLower();
+    const bool supportedPhoto = {
+        QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
+        QStringLiteral("webp")
+    }.contains(suffix) && fileInfo.size() <= 10 * 1024 * 1024;
+
+    QJsonObject inputFile;
+    inputFile.insert(QStringLiteral("@type"), QStringLiteral("inputFileLocal"));
+    inputFile.insert(QStringLiteral("path"), fileInfo.absoluteFilePath());
+
+    QJsonObject inputContent;
+    if (supportedPhoto) {
+        inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessagePhoto"));
+        inputContent.insert(QStringLiteral("photo"), inputFile);
+        inputContent.insert(QStringLiteral("thumbnail"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("added_sticker_file_ids"), QJsonArray{});
+        inputContent.insert(QStringLiteral("width"), 0);
+        inputContent.insert(QStringLiteral("height"), 0);
+        inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("show_caption_above_media"), false);
+        inputContent.insert(QStringLiteral("self_destruct_type"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("has_spoiler"), false);
+    } else {
+        inputContent.insert(QStringLiteral("@type"), QStringLiteral("inputMessageDocument"));
+        inputContent.insert(QStringLiteral("document"), inputFile);
+        inputContent.insert(QStringLiteral("thumbnail"), QJsonValue(QJsonValue::Null));
+        inputContent.insert(QStringLiteral("disable_content_type_detection"), false);
+        inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
+    }
+
+    auto query = request(QStringLiteral("sendMessage"));
+    query.insert(QStringLiteral("chat_id"), static_cast<double>(chatId));
+    query.insert(QStringLiteral("topic_id"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("reply_to"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("options"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("reply_markup"), QJsonValue(QJsonValue::Null));
+    query.insert(QStringLiteral("input_message_content"), inputContent);
     query.insert(QStringLiteral("@extra"), QStringLiteral("send:%1").arg(chatId));
     sendRequest(query);
 }
