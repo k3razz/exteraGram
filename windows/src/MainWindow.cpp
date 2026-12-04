@@ -511,7 +511,8 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
         if (path.isEmpty()) {
             return;
         }
-        mediaFilePaths_.insert(fileId, path);
+        const QString mediaKey = activeAccountId_ + QLatin1Char(':') + QString::number(fileId);
+        mediaFilePaths_.insert(mediaKey, path);
         const QPixmap preview(path);
         for (int index = 0; index < messageList_->count(); ++index) {
             QListWidgetItem *item = messageList_->item(index);
@@ -612,15 +613,16 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     messageList_->scrollToBottom();
 
     if (fileId > 0) {
-        const QString cachedPath = mediaFilePaths_.value(fileId);
+        const QString mediaKey = activeAccountId_ + QLatin1Char(':') + QString::number(fileId);
+        const QString cachedPath = mediaFilePaths_.value(mediaKey);
         if (!cachedPath.isEmpty()) {
             const QPixmap preview(cachedPath);
             if (!preview.isNull()) {
                 item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
                                                    Qt::SmoothTransformation)));
             }
-        } else if (!requestedMediaFiles_.contains(fileId)) {
-            requestedMediaFiles_.insert(fileId);
+        } else if (!requestedMediaFiles_.contains(mediaKey)) {
+            requestedMediaFiles_.insert(mediaKey);
             if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
                 client->downloadFile(static_cast<qint32>(fileId));
             }
