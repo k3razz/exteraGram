@@ -1,45 +1,59 @@
 # exteraGram for Windows
 
-This repository keeps the Android client intact and develops the Windows edition in the separate `windows/` directory.
+The Windows edition is a native C++ desktop client for Windows 10/11. It is developed in the separate `windows/` directory; the Android application remains intact and is the feature reference.
 
-## Direction
+## Source projects and implementation rules
 
-The Windows edition is a native Windows desktop application for Windows 10 and Windows 11. It is not an Android emulator, a web wrapper, or a repackaged APK.
+- [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) is the desktop architecture and UX reference. Follow its CMake-based C++/Qt structure, native desktop interaction patterns, account/chat navigation, theming, media handling, and platform abstractions.
+- [exteraGram Android](https://github.com/exteraSquad/exteraGram) is the feature-parity reference. Preserve exteraGram-specific behavior instead of silently dropping it during the port.
+- [exteraGram Python SDK](https://github.com/exteraSquad/exteraGram/tree/main/plugins-pysdk) is the plugin API reference. Reimplement its useful plugin lifecycle and SDK concepts for desktop; Android/Chaquopy-specific glue is not portable.
+- Keep upstream copyright notices, license texts, and attribution. Review GPL-3.0 and the additional exteraGram terms before redistributing binaries or modified source.
 
-The Android application is the feature reference. Android-only APIs and UI code must not be copied into the Windows target; platform-independent behavior should be reimplemented behind Windows-side interfaces.
+## Technology
 
-## Staged development
+- **C++20 + Qt 6 Widgets** for the Windows desktop application.
+- **CMake** for configuration and builds, following Telegram Desktop's build-system approach.
+- **Python 3** for the plugin runtime, launched as a separate process and connected over newline-delimited JSON messages.
+- The C++ client owns UI, Telegram networking/session state, storage, and OS integration. Python plugins interact through a versioned, documented API rather than direct C++ memory access or Android method hooks.
 
-Work is intentionally split into mergeable stages:
+The initial Python host is a protocol scaffold. Its permission declarations are API-level checks, not a security sandbox: Python plugins currently execute with the host user's operating-system permissions. Do not load untrusted plugins. A hardened isolated worker and explicit user-consent UI are required before third-party plugin distribution.
 
-1. **Foundation (this branch):** isolate the Windows application, establish its build target, startup project, and architecture/porting rules.
-2. **Interface:** implement the desktop layout, navigation, chat list, conversation view, responsive sizing, themes, and settings.
-3. **Client core:** add account/session management and a Windows-compatible Telegram transport/client layer. Keep credentials and API keys out of source control.
-4. **Feature parity:** port exteraGram-specific settings and behavior in small, testable groups.
-5. **Plugin system:** design a permissioned Windows plugin host and SDK; do not assume Android's hooking model can be reused.
-6. **Packaging and QA:** installer, updates, logging, crash reporting, accessibility, and Windows 10/11 testing.
+## Feature parity principles
 
-Each stage should be committed independently to `dev1` until it is ready to merge.
+The Android client is not being replaced. Its feature set must be inventoried and mapped to desktop implementations. Preserve at least these exteraGram feature groups:
 
-## Technical baseline
+- Python plugins, plugin SDK, plugin settings, and lifecycle.
+- Extra chat and interface customization.
+- Material You-inspired themes, icon packs, and alternate app icons where desktop equivalents make sense.
+- Existing Telegram client behavior inherited from the Android base, reimplemented using the desktop client core.
 
-- .NET 10
-- WPF desktop shell (native Windows desktop UI)
-- MVVM for presentation logic
-- Separate projects/layers for application services, client transport, and plugins as those stages are implemented
-- No dependency on the Android Gradle build for the Windows app
+Android-only APIs, Java/Kotlin UI code, and Chaquopy-specific integration must not be copied as-is. Recreate their behavior behind platform-independent C++ interfaces. Every feature should have a parity status (not started, in progress, implemented, tested) and a regression test where practical.
 
-WPF is selected for a practical Windows 10/11 baseline. The UI can later be replaced or expanded without coupling the client core to XAML.
+## Current Windows source layout
+
+- `CMakeLists.txt` — root CMake project and Qt target.
+- `windows/src/` — C++/Qt application, main window, and Python process bridge.
+- `windows/plugins/host/plugin_host.py` — Python JSON-lines plugin host.
+- `windows/plugins/` — bundled and user-installed plugin packages (future).
 
 ## Build
 
-On a Windows machine with the .NET 10 SDK:
+Requirements: Windows 10/11, CMake 3.25+, a C++20 compiler (Visual Studio 2022 recommended), Qt 6.5+ Widgets, and Python 3 for the plugin host.
 
 ```powershell
-dotnet build windows/ExteraGram.Windows/ExteraGram.Windows.csproj
-dotnet run --project windows/ExteraGram.Windows/ExteraGram.Windows.csproj
+cmake -S . -B build -DCMAKE_PREFIX_PATH="C:/Qt/6.x.x/msvc2022_64"
+cmake --build build --config Release
 ```
 
-## Current scope
+The Qt path must match the Qt version and compiler kit installed on the machine.
 
-This foundation commit is deliberately not presented as a working messenger. It creates a separately buildable Windows application entry point and documents the boundaries for the next stages. No Telegram connection, login flow, message synchronization, or plugin execution is implemented yet.
+## Staged roadmap
+
+1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell.
+2. **Client core:** Telegram API/MTProto session management, login, updates, message history, sending, media, contacts, groups, channels, and multiple accounts.
+3. **Desktop UX:** chat list, conversation view, navigation, search, message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
+4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
+5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
+6. **Packaging and QA:** Windows 10/11 CI, installer/portable package, updates, crash reporting, accessibility, and regression testing.
+
+Each stage is committed independently to `dev1`. The current scaffold is not yet a working messenger: it has no Telegram login, transport, synchronization, or production-ready plugin sandbox.
