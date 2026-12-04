@@ -31,7 +31,6 @@ private:
     void handleTdUpdate(const QString &accountId, const QJsonObject &update);
     void handleTdResponse(const QString &accountId, const QJsonObject &response);
     void openChat(QListWidgetItem *item);
-    void appendMessage(const QJsonObject &message);
     void sendCurrentMessage();
     void attachFile();
     void openAttachment(QListWidgetItem *item);
@@ -59,6 +58,7 @@ private:
     QSet<QString> authorizedSessions_;
     QHash<QString, QString> mediaFilePaths_;
     QSet<QString> requestedMediaFiles_;
+    QSet<QString> pendingMediaOpen_;
     bool historyLoading_ = false;
     bool historyHasMore_ = false;
     qint64 activeChatId_ = 0;
