@@ -261,7 +261,7 @@ void MainWindow::restoreSavedSessions() {
         const QJsonObject settings = document.object();
         const int apiId = settings.value(QStringLiteral("api_id")).toInt();
         const QString apiHash = settings.value(QStringLiteral("api_hash")).toString();
-        const QByteArray databaseKey = QByteArray::fromBase64(
+        QByteArray databaseKey = QByteArray::fromBase64(
             settings.value(QStringLiteral("database_key")).toString().toLatin1());
         if (apiId <= 0 || apiHash.isEmpty() || databaseKey.size() != 32) {
             if (account.id == accountStore_->activeAccountId()) {
