@@ -11,6 +11,8 @@
 #include <QDir>
 #include <QFrame>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -23,6 +25,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QPixmap>
 #include <QSettings>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -45,9 +48,17 @@ QString messagePreview(const QJsonObject &message) {
         return content.value(QStringLiteral("text")).toObject()
             .value(QStringLiteral("text")).toString();
     }
-    if (type == QStringLiteral("messagePhoto")) return QStringLiteral("📷 Photo");
+    if (type == QStringLiteral("messagePhoto")) {
+        const QString caption = content.value(QStringLiteral("caption")).toObject()
+            .value(QStringLiteral("text")).toString();
+        return caption.isEmpty() ? QStringLiteral("📷 Photo") : QStringLiteral("📷 Photo · %1").arg(caption);
+    }
     if (type == QStringLiteral("messageVideo")) return QStringLiteral("🎬 Video");
-    if (type == QStringLiteral("messageDocument")) return QStringLiteral("📎 File");
+    if (type == QStringLiteral("messageDocument")) {
+        const QString name = content.value(QStringLiteral("document")).toObject()
+            .value(QStringLiteral("file_name")).toString();
+        return name.isEmpty() ? QStringLiteral("📎 File") : QStringLiteral("📎 %1").arg(name);
+    }
     if (type == QStringLiteral("messageSticker")) return QStringLiteral("Sticker");
     if (type == QStringLiteral("messageVoiceNote")) return QStringLiteral("Voice message");
     if (type == QStringLiteral("messageLocation")) return QStringLiteral("Location");
@@ -488,6 +499,31 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
         if (jsonInt64(message.value(QStringLiteral("chat_id"))) == activeChatId_) {
             appendMessage(message);
         }
+    } else if (type == QStringLiteral("updateFile")) {
+        const QJsonObject file = update.value(QStringLiteral("file")).toObject();
+        const qint64 fileId = jsonInt64(file.value(QStringLiteral("id")));
+        const QJsonObject local = file.value(QStringLiteral("local")).toObject();
+        if (!local.value(QStringLiteral("is_downloading_completed")).toBool()) {
+            return;
+        }
+        const QString path = local.value(QStringLiteral("path")).toString();
+        const qint64 messageId = mediaFileToMessage_.value(fileId, 0);
+        if (path.isEmpty() || messageId == 0) {
+            return;
+        }
+        for (int index = 0; index < messageList_->count(); ++index) {
+            QListWidgetItem *item = messageList_->item(index);
+            if (jsonInt64(item->data(Qt::UserRole)) == messageId) {
+                const QPixmap preview(path);
+                if (!preview.isNull()) {
+                    item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
+                                                       Qt::SmoothTransformation)));
+                } else {
+                    item->setToolTip(path);
+                }
+                break;
+            }
+        }
     }
 }
 
@@ -557,6 +593,29 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     item->setSizeHint(QSize(0, 52));
     messageList_->addItem(item);
     messageList_->scrollToBottom();
+
+    const QJsonObject content = message.value(QStringLiteral("content")).toObject();
+    const QString contentType = content.value(QStringLiteral("@type")).toString();
+    qint64 fileId = 0;
+    if (contentType == QStringLiteral("messagePhoto")) {
+        const QJsonArray sizes = content.value(QStringLiteral("photo")).toObject()
+            .value(QStringLiteral("sizes")).toArray();
+        for (const QJsonValue &sizeValue : sizes) {
+            const QJsonObject photoFile = sizeValue.toObject().value(QStringLiteral("photo")).toObject();
+            const qint64 candidateId = jsonInt64(photoFile.value(QStringLiteral("id")));
+            if (candidateId > 0) {
+                fileId = candidateId;
+                break;
+            }
+        }
+    }
+    if (fileId > 0 && !requestedMediaFiles_.contains(fileId)) {
+        requestedMediaFiles_.insert(fileId);
+        mediaFileToMessage_.insert(fileId, messageId);
+        if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
+            client->downloadFile(static_cast<qint32>(fileId));
+        }
+    }
 }
 
 void MainWindow::attachFile() {
