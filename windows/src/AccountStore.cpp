@@ -98,15 +98,14 @@ bool AccountStore::addAccount(const AccountInfo &account, QString *error) {
         return false;
     }
 
+    const QString previousActiveAccountId = activeAccountId_;
     accounts_.push_back(account);
     if (activeAccountId_.isEmpty()) {
         activeAccountId_ = account.id;
     }
     if (!save(error)) {
         accounts_.removeLast();
-        if (accounts_.isEmpty()) {
-            activeAccountId_.clear();
-        }
+        activeAccountId_ = previousActiveAccountId;
         return false;
     }
     return true;
@@ -191,8 +190,8 @@ bool AccountStore::save(QString *error) const {
         setError(error, QStringLiteral("Cannot write account store: %1").arg(file.errorString()));
         return false;
     }
-    if (file.write(QJsonDocument(root).toJson(QJsonDocument::Indented)) < 0
-        || !file.commit()) {
+    const QByteArray serialized = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    if (file.write(serialized) != serialized.size() || !file.commit()) {
         setError(error, QStringLiteral("Cannot commit account store: %1").arg(file.errorString()));
         return false;
     }
