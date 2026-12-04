@@ -222,6 +222,8 @@ void TdLibClient::sendRequest(const QJsonObject &query) {
     QMutexLocker lock(&clientMutex_);
     if (client_ && sendFunction_) {
         sendFunction_(client_, json.constData());
+    } else if (isRunning()) {
+        emit errorOccurred(QStringLiteral("TDLib client is not ready to accept requests"));
     }
 }
 
@@ -231,6 +233,7 @@ void TdLibClient::sendTdlibParameters() {
     }
     parametersSent_ = true;
     auto query = request(QStringLiteral("setTdlibParameters"));
+    query.insert(QStringLiteral("use_test_dc"), false);
     query.insert(QStringLiteral("database_directory"), configuration_.databaseDirectory);
     query.insert(QStringLiteral("files_directory"), configuration_.filesDirectory);
     query.insert(QStringLiteral("use_file_database"), true);
@@ -243,7 +246,8 @@ void TdLibClient::sendTdlibParameters() {
     query.insert(QStringLiteral("device_model"), QStringLiteral("Windows Desktop"));
     query.insert(QStringLiteral("system_version"), QSysInfo::prettyProductName());
     query.insert(QStringLiteral("application_version"), configuration_.applicationVersion);
-    query.insert(QStringLiteral("database_encryption_key"), configuration_.databaseEncryptionKey);
+    query.insert(QStringLiteral("database_encryption_key"),
+                 QString::fromLatin1(configuration_.databaseEncryptionKey.toBase64()));
     sendRequest(query);
 }
 
