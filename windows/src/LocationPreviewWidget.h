@@ -3,6 +3,7 @@
 #include <QFrame>
 
 class QLabel;
+class QString;
 
 class LocationPreviewWidget final : public QFrame {
     Q_OBJECT
