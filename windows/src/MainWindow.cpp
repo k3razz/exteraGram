@@ -49,6 +49,10 @@ qint64 jsonInt64(const QJsonValue &value) {
     return value.toVariant().toLongLong();
 }
 
+qint64 jsonInt64(const QVariant &value) {
+    return value.toLongLong();
+}
+
 QString messagePreview(const QJsonObject &message) {
     const QJsonObject content = message.value(QStringLiteral("content")).toObject();
     const QString type = content.value(QStringLiteral("@type")).toString();
