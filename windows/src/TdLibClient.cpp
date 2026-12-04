@@ -251,6 +251,8 @@ void TdLibClient::sendTdlibParameters() {
     query.insert(QStringLiteral("use_secret_chats"), true);
     query.insert(QStringLiteral("api_id"), configuration_.apiId);
     query.insert(QStringLiteral("api_hash"), configuration_.apiHash);
+    configuration_.apiHash.fill(QChar());
+    configuration_.apiHash.clear();
     query.insert(QStringLiteral("system_language_code"), QLocale().name().replace(QLatin1Char('_'), QLatin1Char('-')));
     query.insert(QStringLiteral("device_model"), QStringLiteral("Windows Desktop"));
     query.insert(QStringLiteral("system_version"), QSysInfo::prettyProductName());
