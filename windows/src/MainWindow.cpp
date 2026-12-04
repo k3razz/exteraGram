@@ -689,6 +689,10 @@ void MainWindow::appendMessage(const QJsonObject &message, bool prepend) {
         fileId = jsonInt64(content.value(QStringLiteral("animation")).toObject()
                                .value(QStringLiteral("animation")).toObject()
                                .value(QStringLiteral("id")));
+    } else if (contentType == QStringLiteral("messageVideoNote")) {
+        fileId = jsonInt64(content.value(QStringLiteral("video_note")).toObject()
+                               .value(QStringLiteral("video")).toObject()
+                               .value(QStringLiteral("id")));
     }
 
     auto *item = new QListWidgetItem(QStringLiteral("%1  %2\n%3").arg(sender, time, body));
@@ -751,10 +755,15 @@ void MainWindow::applyChatPosition(qint64 chatId, const QJsonObject &position) {
     if (listType != QStringLiteral("chatListMain")) {
         return;
     }
+    const double order = position.value(QStringLiteral("order")).toDouble();
     for (int i = 0; i < chatList_->count(); ++i) {
         QListWidgetItem *item = chatList_->item(i);
         if (jsonInt64(item->data(ChatIdRole)) == chatId) {
-            item->setData(ChatOrderRole, position.value(QStringLiteral("order")).toDouble());
+            if (order == 0.0) {
+                delete chatList_->takeItem(i);
+            } else {
+                item->setData(ChatOrderRole, order);
+            }
             sortChatList();
             return;
         }
