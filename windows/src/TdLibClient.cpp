@@ -138,6 +138,7 @@ void TdLibClient::loadMainChatList() {
     chatList.insert(QStringLiteral("@type"), QStringLiteral("chatListMain"));
     query.insert(QStringLiteral("chat_list"), chatList);
     query.insert(QStringLiteral("limit"), 100);
+    query.insert(QStringLiteral("@extra"), QStringLiteral("load_chats"));
     sendRequest(query);
 }
 
@@ -151,6 +152,7 @@ void TdLibClient::requestChatHistory(qint64 chatId) {
     query.insert(QStringLiteral("offset"), 0);
     query.insert(QStringLiteral("limit"), 50);
     query.insert(QStringLiteral("only_local"), false);
+    query.insert(QStringLiteral("@extra"), QStringLiteral("history:%1").arg(chatId));
     sendRequest(query);
 }
 
@@ -178,6 +180,7 @@ void TdLibClient::sendTextMessage(qint64 chatId, const QString &text) {
                      QJsonObject{{QStringLiteral("@type"), QStringLiteral("linkPreviewOptions")},
                                  {QStringLiteral("is_disabled"), false}});
     query.insert(QStringLiteral("input_message_content"), inputText);
+    query.insert(QStringLiteral("@extra"), QStringLiteral("send:%1").arg(chatId));
     sendRequest(query);
 }
 
