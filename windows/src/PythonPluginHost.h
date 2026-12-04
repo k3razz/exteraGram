@@ -13,6 +13,7 @@ public:
                const QStringList &arguments = {});
     void stop();
     bool isRunning() const;
+    bool sendMessage(const QByteArray &jsonLine);
 
 signals:
     void messageReceived(const QByteArray &jsonLine);
