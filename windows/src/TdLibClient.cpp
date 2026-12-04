@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutexLocker>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSysInfo>
@@ -203,12 +204,16 @@ void TdLibClient::run() {
         emit updateReceived(update);
     }
 
+    void *finishedClient = nullptr;
     {
         QMutexLocker lock(&clientMutex_);
+        finishedClient = client_;
         client_ = nullptr;
         sendFunction_ = nullptr;
     }
-    destroy(client_);
+    if (finishedClient) {
+        destroy(finishedClient);
+    }
     library_.unload();
     emit clientClosed();
 }
