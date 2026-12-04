@@ -125,6 +125,10 @@ void TdLibClient::registerUser(const QString &firstName, const QString &lastName
     sendRequest(query);
 }
 
+void TdLibClient::requestCurrentUser() {
+    sendRequest(request(QStringLiteral("getMe")));
+}
+
 void TdLibClient::logOut() {
     sendRequest(request(QStringLiteral("logOut")));
 }
@@ -185,7 +189,8 @@ void TdLibClient::run() {
             continue;
         }
         const QJsonObject update = document.object();
-        if (update.value(QStringLiteral("@type")).toString() == QStringLiteral("updateAuthorizationState")) {
+        const QString updateType = update.value(QStringLiteral("@type")).toString();
+        if (updateType == QStringLiteral("updateAuthorizationState")) {
             const QJsonObject auth = update.value(QStringLiteral("authorization_state")).toObject();
             const QString state = auth.value(QStringLiteral("@type")).toString();
             emit authorizationStateChanged(state);
@@ -194,11 +199,13 @@ void TdLibClient::run() {
             } else if (state == QStringLiteral("authorizationStateClosed")) {
                 closed = true;
             }
-        } else if (update.value(QStringLiteral("@type")).toString() == QStringLiteral("error")) {
+        } else if (updateType == QStringLiteral("error")) {
             const QString message = QStringLiteral("Telegram error %1: %2")
                 .arg(update.value(QStringLiteral("code")).toInt())
                 .arg(update.value(QStringLiteral("message")).toString());
             emit errorOccurred(message);
+        } else if (updateType == QStringLiteral("user")) {
+            emit currentUserReceived(update);
         }
         emit updateReceived(update);
     }
