@@ -2,6 +2,7 @@
 
 #include <QMainWindow>
 #include <QString>
+#include <QVector>
 
 class QListWidget;
 class QLineEdit;
@@ -9,6 +10,7 @@ class QLabel;
 class QMenu;
 class AccountStore;
 class WindowsSecretStore;
+class TdLibClient;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -18,6 +20,7 @@ public:
 
 private:
     void refreshAccountMenu();
+    void restoreSavedSessions();
 
     QListWidget *chatList_ = nullptr;
     QLineEdit *search_ = nullptr;
@@ -27,4 +30,5 @@ private:
     AccountStore *accountStore_ = nullptr;
     WindowsSecretStore *secretStore_ = nullptr;
     QString dataDirectory_;
+    QVector<TdLibClient *> sessions_;
 };
