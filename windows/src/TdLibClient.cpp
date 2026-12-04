@@ -28,8 +28,10 @@ TdLibClient::~TdLibClient() {
     closeClient();
     if (isRunning()) {
         requestInterruption();
-        wait(5000);
+        wait();
     }
+    configuration_.databaseEncryptionKey.fill('\0');
+    configuration_.databaseEncryptionKey.clear();
 }
 
 bool TdLibClient::startClient(QString *error) {
@@ -255,6 +257,8 @@ void TdLibClient::sendTdlibParameters() {
     query.insert(QStringLiteral("application_version"), configuration_.applicationVersion);
     query.insert(QStringLiteral("database_encryption_key"),
                  QString::fromLatin1(configuration_.databaseEncryptionKey.toBase64()));
+    configuration_.databaseEncryptionKey.fill('\0');
+    configuration_.databaseEncryptionKey.clear();
     sendRequest(query);
 }
 
