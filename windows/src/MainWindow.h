@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
@@ -25,7 +26,7 @@ public:
 private:
     void refreshAccountMenu();
     void restoreSavedSessions();
-    void attachSession(const QString &accountId, TdLibClient *client);
+    void attachSession(const QString &accountId, TdLibClient *client, bool alreadyAuthorized = false);
     void loadChatsForActiveAccount();
     void handleTdUpdate(const QString &accountId, const QJsonObject &update);
     void handleTdResponse(const QString &accountId, const QJsonObject &response);
@@ -47,5 +48,6 @@ private:
     QVector<TdLibClient *> sessions_;
     QHash<QString, TdLibClient *> sessionsByAccount_;
     QString activeAccountId_;
+    QSet<QString> authorizedSessions_;
     qint64 activeChatId_ = 0;
 };
