@@ -106,5 +106,5 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ !inputs.release }}
           make_latest: ${{ inputs.release }}
-          files: exteraGram-${{ steps.version.outputs.value }}-windows-x64.zip
+          files: exteraGram-${{ steps.version.outputs.tag }}-windows-x64.zip
           fail_on_unmatched_files: true
