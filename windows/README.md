@@ -17,7 +17,7 @@ The Android exteraGram project remains the feature reference. See [the porting p
 
 The Windows edition intentionally does not load map tiles, Google Maps, static map images, or embedded map pages. Location messages can still display coordinates and an optional text address. The TDLib transport is loaded at runtime as `tdjson.dll`; a matching TDLib binary and your own Telegram API ID/hash are required. The account login dialog drives Telegram's phone, code, email, two-step password, and registration authorization states. It generates a per-account database key and protects the key together with the API credentials using Windows DPAPI. Account metadata is stored separately from those protected settings.
 
-At startup the app attempts to restore each saved account by loading its DPAPI-protected settings and starting a TDLib client for its own database/files directories. Multiple saved sessions are started independently; the Accounts menu lets you switch the selected account, and the selected account name is shown in the sidebar. Account removal is not implemented yet. Session restoration has not yet been tested against a real TDLib binary or Telegram account. The current chat list and conversation view are still placeholders; message synchronization, chat history, sending, media, contacts, groups, and channels are not implemented. Production plugin isolation is also not implemented.
+At startup the app attempts to restore each saved account by loading its DPAPI-protected settings and starting a TDLib client for its own database/files directories. Multiple saved sessions are started independently; the Accounts menu lets you switch the selected account, and the selected account name is shown in the sidebar. Account removal is not implemented yet. Session restoration has not yet been tested against a real TDLib binary or Telegram account. The chat list now loads TDLib's main chat list, opens a selected chat's recent history, and sends plain-text messages. Incoming messages and new chat updates are reflected in the active view. Rich media rendering/sending, pagination, contacts, groups, channels, notifications, and robust chat-position sorting are not implemented yet. This first live-chat pass has not yet been built or tested against a real TDLib runtime/account. Production plugin isolation is also not implemented.
 
 ## Telegram client core
 
@@ -25,7 +25,7 @@ At startup the app attempts to restore each saved account by loading its DPAPI-p
 
 Use **Accounts → Add Telegram account** to start the authorization dialog. The dialog asks locally for your Telegram API ID/hash; these values are not embedded in source code or sent to this repository. Obtain application credentials through Telegram's official developer portal. The generated database key and API credentials are stored in a DPAPI-protected per-account blob under the current Windows user. TDLib is distributed under the Boost Software License, and its license/attribution must accompany any bundled binary.
 
-The adapter has unit coverage for phone-number and authentication-code input validation. It has not yet been exercised against a real TDLib binary or Telegram account.
+The adapter has unit coverage for phone-number and authentication-code input validation. The desktop UI now consumes TDLib chat, history, and send-message responses, but this live data path has not yet been exercised against a real TDLib binary or Telegram account.
 
 ## Plugin host checks
 
