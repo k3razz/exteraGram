@@ -15,6 +15,8 @@ add_executable(exteraGram
     windows/src/AccountStore.h
     windows/src/TdLibClient.cpp
     windows/src/TdLibClient.h
+    windows/src/WindowsSecretStore.cpp
+    windows/src/WindowsSecretStore.h
     windows/src/MainWindow.cpp
     windows/src/MainWindow.h
     windows/src/PythonPluginHost.cpp
@@ -75,3 +77,19 @@ add_executable(TdLibClientTests
 target_link_libraries(TdLibClientTests PRIVATE Qt6::Core)
 target_include_directories(TdLibClientTests PRIVATE windows/src)
 add_test(NAME TdLibClientTests COMMAND TdLibClientTests)
+
+if(WIN32)
+    target_link_libraries(exteraGram PRIVATE Crypt32)
+endif()
+
+add_executable(WindowsSecretStoreTests
+    windows/tests/WindowsSecretStoreTests.cpp
+    windows/src/WindowsSecretStore.cpp
+    windows/src/WindowsSecretStore.h
+)
+target_link_libraries(WindowsSecretStoreTests PRIVATE Qt6::Core)
+if(WIN32)
+    target_link_libraries(WindowsSecretStoreTests PRIVATE Crypt32)
+endif()
+target_include_directories(WindowsSecretStoreTests PRIVATE windows/src)
+add_test(NAME WindowsSecretStoreTests COMMAND WindowsSecretStoreTests)
