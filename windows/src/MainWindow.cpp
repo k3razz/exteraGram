@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFrame>
 #include <QFileDialog>
@@ -31,6 +32,7 @@
 #include <QStandardPaths>
 #include <QVBoxLayout>
 #include <QVariant>
+#include <QUrl>
 #include <QWidget>
 
 namespace {
@@ -255,6 +257,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setCentralWidget(root);
 
     connect(chatList_, &QListWidget::itemClicked, this, &MainWindow::openChat);
+    connect(messageList_, &QListWidget::itemDoubleClicked, this, &MainWindow::openAttachment);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString &query) {
         for (int i = 0; i < chatList_->count(); ++i) {
             auto *item = chatList_->item(i);
@@ -521,9 +524,12 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
                     item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
                                                        Qt::SmoothTransformation)));
                 } else {
-                    item->setToolTip(path);
+                    item->setToolTip(QStringLiteral("Downloaded: %1").arg(path));
                 }
             }
+        }
+        if (pendingMediaOpen_.remove(mediaKey)) {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
         }
     }
 }
@@ -601,6 +607,10 @@ void MainWindow::appendMessage(const QJsonObject &message) {
                 break;
             }
         }
+    } else if (contentType == QStringLiteral("messageDocument")) {
+        const QJsonObject document = content.value(QStringLiteral("document")).toObject();
+        fileId = jsonInt64(document.value(QStringLiteral("document")).toObject()
+                               .value(QStringLiteral("id")));
     }
 
     auto *item = new QListWidgetItem(QStringLiteral("%1  %2\n%3").arg(sender, time, body));
@@ -608,7 +618,10 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     item->setData(MediaFileIdRole, QVariant::fromValue<qlonglong>(fileId));
     item->setTextAlignment(outgoing ? (Qt::AlignRight | Qt::AlignVCenter)
                                     : (Qt::AlignLeft | Qt::AlignVCenter));
-    item->setSizeHint(QSize(0, fileId > 0 ? 140 : 52));
+    item->setSizeHint(QSize(0, contentType == QStringLiteral("messagePhoto") ? 140 : 52));
+    if (fileId > 0 && contentType == QStringLiteral("messageDocument")) {
+        item->setToolTip(QStringLiteral("Double-click to download and open"));
+    }
     messageList_->addItem(item);
     messageList_->scrollToBottom();
 
@@ -645,6 +658,31 @@ void MainWindow::attachFile() {
         return;
     }
     client->sendLocalFile(activeChatId_, path);
+}
+
+void MainWindow::openAttachment(QListWidgetItem *item) {
+    if (!item) {
+        return;
+    }
+    const qint64 fileId = jsonInt64(item->data(MediaFileIdRole));
+    if (fileId <= 0) {
+        return;
+    }
+    const QString mediaKey = activeAccountId_ + QLatin1Char(':') + QString::number(fileId);
+    const QString cachedPath = mediaFilePaths_.value(mediaKey);
+    if (!cachedPath.isEmpty()) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(cachedPath));
+        return;
+    }
+
+    pendingMediaOpen_.insert(mediaKey);
+    if (!requestedMediaFiles_.contains(mediaKey)) {
+        requestedMediaFiles_.insert(mediaKey);
+        if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
+            client->downloadFile(static_cast<qint32>(fileId));
+        }
+    }
+    item->setToolTip(QStringLiteral("Downloading attachment…"));
 }
 
 void MainWindow::sendCurrentMessage() {
