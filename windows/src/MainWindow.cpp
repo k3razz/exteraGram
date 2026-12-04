@@ -26,6 +26,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QVBoxLayout>
+#include <QVariant>
 #include <QWidget>
 
 namespace {
@@ -498,9 +499,10 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
         }
         messageList_->clear();
         const QJsonArray messages = response.value(QStringLiteral("messages")).toArray();
-        for (auto it = messages.crbegin(); it != messages.crend(); ++it) {
-            if (it->isObject()) {
-                appendMessage(it->toObject());
+        for (qsizetype index = messages.size(); index > 0; --index) {
+            const QJsonValue value = messages.at(index - 1);
+            if (value.isObject()) {
+                appendMessage(value.toObject());
             }
         }
     } else if (type == QStringLiteral("message") && extra.startsWith(QStringLiteral("send:"))) {
