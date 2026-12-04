@@ -2,6 +2,8 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
+#include <QStringList>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -189,10 +191,14 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
     }
 
     const QString suffix = fileInfo.suffix().toLower();
-    const bool supportedPhoto = {
+    const bool supportedPhoto = QStringList{
         QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
         QStringLiteral("webp")
     }.contains(suffix) && fileInfo.size() <= 10 * 1024 * 1024;
+    QImageReader imageReader(fileInfo.absoluteFilePath());
+    const QSize imageSize = imageReader.size();
+    const int imageWidth = imageSize.isValid() ? imageSize.width() : 0;
+    const int imageHeight = imageSize.isValid() ? imageSize.height() : 0;
 
     QJsonObject inputFile;
     inputFile.insert(QStringLiteral("@type"), QStringLiteral("inputFileLocal"));
@@ -204,8 +210,8 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
         inputContent.insert(QStringLiteral("photo"), inputFile);
         inputContent.insert(QStringLiteral("thumbnail"), QJsonValue(QJsonValue::Null));
         inputContent.insert(QStringLiteral("added_sticker_file_ids"), QJsonArray{});
-        inputContent.insert(QStringLiteral("width"), 0);
-        inputContent.insert(QStringLiteral("height"), 0);
+        inputContent.insert(QStringLiteral("width"), imageWidth);
+        inputContent.insert(QStringLiteral("height"), imageHeight);
         inputContent.insert(QStringLiteral("caption"), QJsonValue(QJsonValue::Null));
         inputContent.insert(QStringLiteral("show_caption_above_media"), false);
         inputContent.insert(QStringLiteral("self_destruct_type"), QJsonValue(QJsonValue::Null));
