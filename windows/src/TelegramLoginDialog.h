@@ -20,7 +20,7 @@ public:
 
 signals:
     void accountAuthenticated(const QString &accountId, const QString &displayName,
-                              const QString &phoneNumber);
+                              const QString &phoneNumber, TdLibClient *client);
 
 private:
     void beginLogin();
