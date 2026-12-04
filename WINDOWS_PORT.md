@@ -14,7 +14,7 @@ The Windows edition is a native C++ desktop client for Windows 10/11. It is deve
 - **C++20 + Qt 6 Widgets** for the Windows desktop application.
 - **TDLib JSON interface** as the Telegram networking and authorization engine, loaded dynamically as `tdjson` so its runtime binary can be packaged separately.
 - **CMake** for configuration and builds, following Telegram Desktop's build-system approach.
-- **Python 3** for the plugin runtime, launched as a separate process and connected over newline-delimited JSON messages.
+- **Python 3** for the plugin runtime, launched as a separate process via newline-delimited JSON messages.
 - The C++ client owns UI, Telegram networking/session state, storage, and OS integration. Python plugins interact through a versioned, documented API rather than direct C++ memory access or Android method hooks. Location features must not load map tiles, static-map images, embedded web maps, Google Maps SDKs, or any other map provider. Keep coordinate sharing and textual address details; render a local placeholder instead of map imagery.
 
 The initial Python host is a protocol scaffold. Its permission declarations are API-level checks, not a security sandbox: Python plugins currently execute with the host user's operating-system permissions. Do not load untrusted plugins. A hardened isolated worker and explicit user-consent UI are required before third-party plugin distribution.
@@ -33,7 +33,7 @@ Android-only APIs, Java/Kotlin UI code, and Chaquopy-specific integration must n
 ## Current Windows source layout
 
 - `CMakeLists.txt` — root CMake project and Qt target.
-- `windows/src/` — C++/Qt application, account metadata store, Python process bridge, and map-free location presentation.
+- `windows/src/` — C++/Qt application, account metadata store, TDLib client, DPAPI secret store, Telegram login dialog, Python process bridge, and map-free location presentation.
 - `windows/plugins/host/plugin_host.py` — Python JSON-lines plugin host.
 - `windows/plugins/` — Python plugin host, example plugin, and host tests.
 
@@ -44,17 +44,22 @@ Requirements: Windows 10/11, CMake 3.25+, a C++20 compiler (Visual Studio 2022 r
 ```powershell
 cmake -S . -B build -DCMAKE_PREFIX_PATH="C:/Qt/6.x.x/msvc2022_64"
 cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
 
 The Qt path must match the Qt version and compiler kit installed on the machine. The Windows target intentionally links only Qt Widgets; do not add Qt WebEngine, Google Maps SDKs, map tile clients, or static-map APIs.
 
 ## Staged roadmap
 
-1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell.
-2. **Client core:** TDLib runtime integration and authorization-state handling are implemented as a backend adapter. Next: connect the DPAPI secret store to per-account session creation, build the login UI, wire account-to-TDLib lifecycle, then add chat/update synchronization, message history, sending, media, contacts, groups, channels, and multiple accounts.
-3. **Desktop UX:** chat list, conversation view, navigation, search, message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
+1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell — scaffold in place.
+2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, per-account database key generation, and Windows DPAPI protection are implemented in source. Next: restore saved sessions at startup, manage multiple active TDLib clients, and add chat/update synchronization, message history, sending, media, contacts, groups, and channels.
+3. **Desktop UX:** replace placeholder chat list and conversation with live Telegram data; add message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
 4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
 5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
 6. **Packaging and QA:** Windows 10/11 CI, installer/portable package, updates, crash reporting, accessibility, and regression testing.
 
-Each stage is committed independently to `dev1`. The TDLib JSON transport and authorization-state handling are now implemented, but are not yet wired into a login dialog or chat UI. A real login still requires a matching TDLib runtime, a developer API ID/hash, and wiring the DPAPI secret store into account-session creation. Message synchronization and the production plugin sandbox remain unimplemented. Account metadata is persisted atomically as versioned JSON; secrets are deliberately excluded pending Windows-protected credential storage. A Windows CI workflow is being added to compile the Qt target and run CTest.
+Each stage is committed independently to `dev1`. The login UI and DPAPI key storage are now connected to the TDLib authorization adapter for a current-run session. This has not yet been tested against a real TDLib runtime or Telegram account. Saved session restoration, multiple-session lifecycle, chat synchronization, and the production plugin sandbox remain unimplemented.
+
+## CI behavior
+
+`.github/workflows/windows-build.yml` is configured with only `workflow_dispatch`. Pushes and pull requests do not trigger the Windows build; start it manually from GitHub Actions.
