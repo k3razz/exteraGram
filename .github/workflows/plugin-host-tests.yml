@@ -1,0 +1,28 @@
+name: Python plugin host tests
+
+on:
+  push:
+    branches: [dev1]
+    paths:
+      - "windows/plugins/**"
+      - ".github/workflows/plugin-host-tests.yml"
+  pull_request:
+    paths:
+      - "windows/plugins/**"
+      - ".github/workflows/plugin-host-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  plugin-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run plugin host tests
+        env:
+          PYTHONPATH: windows/plugins/host
+        run: python -m unittest discover -s windows/plugins/tests -p "test_plugin_host.py" -v

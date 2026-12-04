@@ -1,0 +1,7 @@
+APP_ID = 39008387
+APP_HASH = "1b77c10562d77cd8677c99083cdd4ec3"
+MAPS_V2_API = your-google-maps-key
+
+SIGNING_KEY_PASSWORD = key-password
+SIGNING_KEY_ALIAS = key-alias
+SIGNING_KEY_STORE_PASSWORD = keystore-password
