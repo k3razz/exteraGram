@@ -61,9 +61,11 @@ jobs:
             }
           }
 
-          $version = "v$major.$minor.$patch"
+          $version = "$major.$minor.$patch"
+          $tag = "v$version"
           "value=$version" >> $env:GITHUB_OUTPUT
-          "Building version $version"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "Building version $tag"
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -93,14 +95,14 @@ jobs:
             throw "windeployqt failed with exit code $LASTEXITCODE"
           }
           Copy-Item "windows/README.md" "$package/README.md"
-          Compress-Archive -Path "$package/*" -DestinationPath "exteraGram-${{ steps.version.outputs.value }}-windows-x64.zip" -Force
+          Compress-Archive -Path "$package/*" -DestinationPath "exteraGram-${{ steps.version.outputs.tag }}-windows-x64.zip" -Force
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.value }}
+          tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: exteraGram ${{ steps.version.outputs.value }}
+          name: exteraGram ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           prerelease: ${{ !inputs.release }}
           make_latest: ${{ inputs.release }}
