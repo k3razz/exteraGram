@@ -14,7 +14,7 @@ The Windows edition is a native C++ desktop client for Windows 10/11. It is deve
 - **C++20 + Qt 6 Widgets** for the Windows desktop application.
 - **CMake** for configuration and builds, following Telegram Desktop's build-system approach.
 - **Python 3** for the plugin runtime, launched as a separate process and connected over newline-delimited JSON messages.
-- The C++ client owns UI, Telegram networking/session state, storage, and OS integration. Python plugins interact through a versioned, documented API rather than direct C++ memory access or Android method hooks.
+- The C++ client owns UI, Telegram networking/session state, storage, and OS integration. Python plugins interact through a versioned, documented API rather than direct C++ memory access or Android method hooks. Location features must not load map tiles, static-map images, embedded web maps, Google Maps SDKs, or any other map provider. Keep coordinate sharing and textual address details; render a local placeholder instead of map imagery.
 
 The initial Python host is a protocol scaffold. Its permission declarations are API-level checks, not a security sandbox: Python plugins currently execute with the host user's operating-system permissions. Do not load untrusted plugins. A hardened isolated worker and explicit user-consent UI are required before third-party plugin distribution.
 
@@ -32,7 +32,7 @@ Android-only APIs, Java/Kotlin UI code, and Chaquopy-specific integration must n
 ## Current Windows source layout
 
 - `CMakeLists.txt` — root CMake project and Qt target.
-- `windows/src/` — C++/Qt application, main window, and Python process bridge.
+- `windows/src/` — C++/Qt application, main window, Python process bridge, and map-free location presentation.
 - `windows/plugins/host/plugin_host.py` — Python JSON-lines plugin host.
 - `windows/plugins/` — bundled and user-installed plugin packages (future).
 
@@ -45,7 +45,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH="C:/Qt/6.x.x/msvc2022_64"
 cmake --build build --config Release
 ```
 
-The Qt path must match the Qt version and compiler kit installed on the machine.
+The Qt path must match the Qt version and compiler kit installed on the machine. The Windows target intentionally links only Qt Widgets; do not add Qt WebEngine, Google Maps SDKs, map tile clients, or static-map APIs.
 
 ## Staged roadmap
 
