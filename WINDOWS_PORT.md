@@ -32,9 +32,9 @@ Android-only APIs, Java/Kotlin UI code, and Chaquopy-specific integration must n
 ## Current Windows source layout
 
 - `CMakeLists.txt` — root CMake project and Qt target.
-- `windows/src/` — C++/Qt application, main window, Python process bridge, and map-free location presentation.
+- `windows/src/` — C++/Qt application, account metadata store, Python process bridge, and map-free location presentation.
 - `windows/plugins/host/plugin_host.py` — Python JSON-lines plugin host.
-- `windows/plugins/` — bundled and user-installed plugin packages (future).
+- `windows/plugins/` — Python plugin host, example plugin, and host tests.
 
 ## Build
 
@@ -50,10 +50,10 @@ The Qt path must match the Qt version and compiler kit installed on the machine.
 ## Staged roadmap
 
 1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell.
-2. **Client core:** Telegram API/MTProto session management, login, updates, message history, sending, media, contacts, groups, channels, and multiple accounts.
+2. **Client core:** Telegram API/MTProto session management, login, updates, message history, sending, media, contacts, groups, channels, and multiple accounts. The first account-metadata storage layer exists; authorization/session credentials and MTProto are not implemented.
 3. **Desktop UX:** chat list, conversation view, navigation, search, message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
 4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
 5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
 6. **Packaging and QA:** Windows 10/11 CI, installer/portable package, updates, crash reporting, accessibility, and regression testing.
 
-Each stage is committed independently to `dev1`. The current scaffold is not yet a working messenger: it has no Telegram login, transport, synchronization, or production-ready plugin sandbox.
+Each stage is committed independently to `dev1`. The current scaffold is not yet a working messenger: it has no Telegram login, MTProto transport, synchronization, or production-ready plugin sandbox. Account metadata is persisted atomically as versioned JSON; secrets are deliberately excluded pending Windows-protected credential storage. A Windows CI workflow is being added to compile the Qt target and run CTest.
