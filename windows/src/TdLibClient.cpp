@@ -191,12 +191,13 @@ void TdLibClient::sendLocalFile(qint64 chatId, const QString &filePath) {
     }
 
     const QString suffix = fileInfo.suffix().toLower();
+    QImageReader imageReader(fileInfo.absoluteFilePath());
+    const QSize imageSize = imageReader.size();
     const bool supportedPhoto = QStringList{
         QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
         QStringLiteral("webp")
-    }.contains(suffix) && fileInfo.size() <= 10 * 1024 * 1024;
-    QImageReader imageReader(fileInfo.absoluteFilePath());
-    const QSize imageSize = imageReader.size();
+    }.contains(suffix) && fileInfo.size() > 0
+        && fileInfo.size() <= 10 * 1024 * 1024 && imageSize.isValid();
     const int imageWidth = imageSize.isValid() ? imageSize.width() : 0;
     const int imageHeight = imageSize.isValid() ? imageSize.height() : 0;
 
