@@ -11,6 +11,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QVBoxLayout>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QUuid>
 
@@ -81,13 +82,24 @@ void TelegramLoginDialog::beginLogin() {
         byte = static_cast<char>(QRandomGenerator::system()->generate() & 0xff);
     }
 
+    QJsonObject protectedSettings;
+    protectedSettings.insert(QStringLiteral("api_id"), apiId);
+    protectedSettings.insert(QStringLiteral("api_hash"), apiHash.trimmed());
+    protectedSettings.insert(QStringLiteral("database_key"),
+                              QString::fromLatin1(databaseKey_.toBase64()));
+    QByteArray protectedPayload = QJsonDocument(protectedSettings).toJson(QJsonDocument::Compact);
+    protectedSettings = QJsonObject();
+
     QString error;
-    if (!secrets_->storeSecret(accountId_, databaseKey_, &error)) {
-        showError(QStringLiteral("Could not protect the account database key: %1").arg(error));
+    if (!secrets_->storeSecret(accountId_, protectedPayload, &error)) {
+        showError(QStringLiteral("Could not protect the account settings: %1").arg(error));
+        protectedPayload.fill('\0');
         databaseKey_.fill('\0');
         databaseKey_.clear();
         return;
     }
+    protectedPayload.fill('\0');
+    protectedPayload.clear();
 
     TdLibConfiguration configuration;
     configuration.apiId = apiId;
