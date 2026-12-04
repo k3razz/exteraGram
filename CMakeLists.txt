@@ -17,6 +17,8 @@ add_executable(exteraGram
     windows/src/TdLibClient.h
     windows/src/WindowsSecretStore.cpp
     windows/src/WindowsSecretStore.h
+    windows/src/TelegramLoginDialog.cpp
+    windows/src/TelegramLoginDialog.h
     windows/src/MainWindow.cpp
     windows/src/MainWindow.h
     windows/src/PythonPluginHost.cpp
