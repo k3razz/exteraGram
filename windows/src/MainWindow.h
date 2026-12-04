@@ -28,6 +28,7 @@ private:
     void restoreSavedSessions();
     void attachSession(const QString &accountId, TdLibClient *client, bool alreadyAuthorized = false);
     void loadChatsForActiveAccount();
+    void loadMoreChats();
     void handleTdUpdate(const QString &accountId, const QJsonObject &update);
     void handleTdResponse(const QString &accountId, const QJsonObject &response);
     void openChat(QListWidgetItem *item);
@@ -59,6 +60,8 @@ private:
     QHash<QString, QString> mediaFilePaths_;
     QSet<QString> requestedMediaFiles_;
     QSet<QString> pendingMediaOpen_;
+    bool chatListLoading_ = false;
+    bool chatListHasMore_ = true;
     bool historyLoading_ = false;
     bool historyHasMore_ = false;
     qint64 activeChatId_ = 0;
