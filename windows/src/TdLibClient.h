@@ -35,7 +35,7 @@ public:
     void registerUser(const QString &firstName, const QString &lastName);
     void requestCurrentUser();
     void loadMainChatList();
-    void requestChatHistory(qint64 chatId);
+    void requestChatHistory(qint64 chatId, qint64 fromMessageId = 0);
     void sendTextMessage(qint64 chatId, const QString &text);
     void sendLocalFile(qint64 chatId, const QString &filePath);
     void downloadFile(qint32 fileId);
