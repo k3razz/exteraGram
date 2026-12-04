@@ -28,6 +28,9 @@
 #include <QPushButton>
 #include <QPixmap>
 #include <QSettings>
+#include <QScrollBar>
+#include <algorithm>
+#include <vector>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QVBoxLayout>
@@ -39,6 +42,7 @@ namespace {
 constexpr int ChatIdRole = Qt::UserRole;
 constexpr int AccountIdRole = Qt::UserRole + 1;
 constexpr int MediaFileIdRole = Qt::UserRole + 2;
+constexpr int ChatOrderRole = Qt::UserRole + 3;
 
 qint64 jsonInt64(const QJsonValue &value) {
     return value.toVariant().toLongLong();
@@ -227,6 +231,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     headerLayout->addStretch();
     conversationLayout->addWidget(header);
 
+    loadOlderButton_ = new QPushButton(QStringLiteral("Load older messages"), conversation);
+    loadOlderButton_->setEnabled(false);
+    loadOlderButton_->setVisible(false);
+    conversationLayout->addWidget(loadOlderButton_);
     messageList_ = new QListWidget(conversation);
     messageList_->setObjectName("messageList");
     messageList_->setSpacing(5);
@@ -258,6 +266,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     connect(chatList_, &QListWidget::itemClicked, this, &MainWindow::openChat);
     connect(messageList_, &QListWidget::itemDoubleClicked, this, &MainWindow::openAttachment);
+    connect(loadOlderButton_, &QPushButton::clicked, this, &MainWindow::loadOlderMessages);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString &query) {
         for (int i = 0; i < chatList_->count(); ++i) {
             auto *item = chatList_->item(i);
@@ -472,6 +481,16 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
         const QString preview = messagePreview(chat.value(QStringLiteral("last_message")).toObject());
         item->setText(preview == QStringLiteral("Message") ? title : title + QStringLiteral("\n") + preview);
         item->setToolTip(title);
+        const QJsonArray positions = chat.value(QStringLiteral("positions")).toArray();
+        for (const QJsonValue &positionValue : positions) {
+            const QJsonObject position = positionValue.toObject();
+            if (position.value(QStringLiteral("list")).toObject()
+                    .value(QStringLiteral("@type")).toString() == QStringLiteral("chatListMain")) {
+                item->setData(ChatOrderRole, position.value(QStringLiteral("order")).toDouble());
+                break;
+            }
+        }
+        sortChatList();
     } else if (type == QStringLiteral("updateChatTitle")) {
         const qint64 chatId = jsonInt64(update.value(QStringLiteral("chat_id")));
         for (int i = 0; i < chatList_->count(); ++i) {
@@ -482,6 +501,9 @@ void MainWindow::handleTdUpdate(const QString &accountId, const QJsonObject &upd
                 break;
             }
         }
+    } else if (type == QStringLiteral("updateChatPosition")) {
+        const qint64 chatId = jsonInt64(update.value(QStringLiteral("chat_id")));
+        applyChatPosition(chatId, update.value(QStringLiteral("position")).toObject());
     } else if (type == QStringLiteral("updateChatLastMessage")) {
         const qint64 chatId = jsonInt64(update.value(QStringLiteral("chat_id")));
         const QString preview = messagePreview(update.value(QStringLiteral("last_message")).toObject());
@@ -541,19 +563,40 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
     const QString extra = response.value(QStringLiteral("@extra")).toString();
     const QString type = response.value(QStringLiteral("@type")).toString();
     if (type == QStringLiteral("messages") && extra.startsWith(QStringLiteral("history:"))) {
-        bool ok = false;
-        const qint64 chatId = extra.mid(QStringLiteral("history:").size()).toLongLong(&ok);
-        if (!ok || chatId != activeChatId_) {
+        const QStringList parts = extra.split(QLatin1Char(':'));
+        bool chatOk = false;
+        bool fromOk = false;
+        const qint64 chatId = parts.size() > 1 ? parts.at(1).toLongLong(&chatOk) : 0;
+        const qint64 fromMessageId = parts.size() > 2 ? parts.at(2).toLongLong(&fromOk) : 0;
+        if (!chatOk || !fromOk || chatId != activeChatId_) {
             return;
         }
-        messageList_->clear();
+        historyLoading_ = false;
         const QJsonArray messages = response.value(QStringLiteral("messages")).toArray();
-        for (qsizetype index = messages.size(); index > 0; --index) {
-            const QJsonValue value = messages.at(index - 1);
-            if (value.isObject()) {
-                appendMessage(value.toObject());
+        if (fromMessageId == 0) {
+            messageList_->clear();
+            for (qsizetype index = messages.size(); index > 0; --index) {
+                const QJsonValue value = messages.at(index - 1);
+                if (value.isObject()) {
+                    appendMessage(value.toObject());
+                }
             }
+        } else {
+            QScrollBar *scrollBar = messageList_->verticalScrollBar();
+            const int oldValue = scrollBar->value();
+            const int oldMaximum = scrollBar->maximum();
+            for (const QJsonValue &value : messages) {
+                if (value.isObject()) {
+                    appendMessage(value.toObject(), true);
+                }
+            }
+            scrollBar->setValue(oldValue + (scrollBar->maximum() - oldMaximum));
         }
+        historyHasMore_ = messages.size() >= 50;
+        loadOlderButton_->setVisible(!messages.isEmpty() || fromMessageId != 0);
+        loadOlderButton_->setEnabled(historyHasMore_ && !messages.isEmpty());
+        loadOlderButton_->setText(historyLoading_ ? QStringLiteral("Loading…")
+                                                  : QStringLiteral("Load older messages"));
     } else if (type == QStringLiteral("message") && extra.startsWith(QStringLiteral("send:"))) {
         const QJsonObject message = response.value(QStringLiteral("message")).toObject();
         if (jsonInt64(message.value(QStringLiteral("chat_id"))) == activeChatId_) {
@@ -570,6 +613,11 @@ void MainWindow::openChat(QListWidgetItem *item) {
     conversationTitle_->setText(item->toolTip().isEmpty()
         ? item->text().section('\n', 0, 0) : item->toolTip());
     messageList_->clear();
+    historyLoading_ = true;
+    historyHasMore_ = true;
+    loadOlderButton_->setVisible(true);
+    loadOlderButton_->setEnabled(false);
+    loadOlderButton_->setText(QStringLiteral("Loading…"));
     messageInput_->setEnabled(true);
     sendButton_->setEnabled(true);
     attachButton_->setEnabled(true);
@@ -578,7 +626,7 @@ void MainWindow::openChat(QListWidgetItem *item) {
     }
 }
 
-void MainWindow::appendMessage(const QJsonObject &message) {
+void MainWindow::appendMessage(const QJsonObject &message, bool prepend) {
     const qint64 messageId = jsonInt64(message.value(QStringLiteral("id")));
     for (int i = 0; i < messageList_->count(); ++i) {
         if (jsonInt64(messageList_->item(i)->data(Qt::UserRole)) == messageId && messageId != 0) {
@@ -611,6 +659,22 @@ void MainWindow::appendMessage(const QJsonObject &message) {
         const QJsonObject document = content.value(QStringLiteral("document")).toObject();
         fileId = jsonInt64(document.value(QStringLiteral("document")).toObject()
                                .value(QStringLiteral("id")));
+    } else if (contentType == QStringLiteral("messageVideo")) {
+        fileId = jsonInt64(content.value(QStringLiteral("video")).toObject()
+                               .value(QStringLiteral("video")).toObject()
+                               .value(QStringLiteral("id")));
+    } else if (contentType == QStringLiteral("messageAudio")) {
+        fileId = jsonInt64(content.value(QStringLiteral("audio")).toObject()
+                               .value(QStringLiteral("audio")).toObject()
+                               .value(QStringLiteral("id")));
+    } else if (contentType == QStringLiteral("messageVoiceNote")) {
+        fileId = jsonInt64(content.value(QStringLiteral("voice_note")).toObject()
+                               .value(QStringLiteral("voice")).toObject()
+                               .value(QStringLiteral("id")));
+    } else if (contentType == QStringLiteral("messageAnimation")) {
+        fileId = jsonInt64(content.value(QStringLiteral("animation")).toObject()
+                               .value(QStringLiteral("animation")).toObject()
+                               .value(QStringLiteral("id")));
     }
 
     auto *item = new QListWidgetItem(QStringLiteral("%1  %2\n%3").arg(sender, time, body));
@@ -622,8 +686,12 @@ void MainWindow::appendMessage(const QJsonObject &message) {
     if (fileId > 0 && contentType == QStringLiteral("messageDocument")) {
         item->setToolTip(QStringLiteral("Double-click to download and open"));
     }
-    messageList_->addItem(item);
-    messageList_->scrollToBottom();
+    if (prepend) {
+        messageList_->insertItem(0, item);
+    } else {
+        messageList_->addItem(item);
+        messageList_->scrollToBottom();
+    }
 
     if (fileId > 0) {
         const QString mediaKey = activeAccountId_ + QLatin1Char(':') + QString::number(fileId);
@@ -634,12 +702,68 @@ void MainWindow::appendMessage(const QJsonObject &message) {
                 item->setIcon(QIcon(preview.scaled(180, 120, Qt::KeepAspectRatio,
                                                    Qt::SmoothTransformation)));
             }
-        } else if (!requestedMediaFiles_.contains(mediaKey)) {
+        } else if (contentType == QStringLiteral("messagePhoto")
+                   && !requestedMediaFiles_.contains(mediaKey)) {
             requestedMediaFiles_.insert(mediaKey);
             if (auto *client = sessionsByAccount_.value(activeAccountId_, nullptr)) {
                 client->downloadFile(static_cast<qint32>(fileId));
             }
         }
+    }
+}
+
+void MainWindow::loadOlderMessages() {
+    if (historyLoading_ || !historyHasMore_ || activeChatId_ == 0 || messageList_->count() == 0) {
+        return;
+    }
+    const qint64 oldestMessageId = jsonInt64(messageList_->item(0)->data(Qt::UserRole));
+    if (oldestMessageId <= 0) {
+        loadOlderButton_->setEnabled(false);
+        return;
+    }
+    auto *client = sessionsByAccount_.value(activeAccountId_, nullptr);
+    if (!client) {
+        return;
+    }
+    historyLoading_ = true;
+    loadOlderButton_->setEnabled(false);
+    loadOlderButton_->setText(QStringLiteral("Loading…"));
+    client->requestChatHistory(activeChatId_, oldestMessageId);
+}
+
+void MainWindow::applyChatPosition(qint64 chatId, const QJsonObject &position) {
+    const QString listType = position.value(QStringLiteral("list")).toObject()
+        .value(QStringLiteral("@type")).toString();
+    if (listType != QStringLiteral("chatListMain")) {
+        return;
+    }
+    for (int i = 0; i < chatList_->count(); ++i) {
+        QListWidgetItem *item = chatList_->item(i);
+        if (jsonInt64(item->data(ChatIdRole)) == chatId) {
+            item->setData(ChatOrderRole, position.value(QStringLiteral("order")).toDouble());
+            sortChatList();
+            return;
+        }
+    }
+}
+
+void MainWindow::sortChatList() {
+    std::vector<QListWidgetItem *> items;
+    items.reserve(static_cast<size_t>(chatList_->count()));
+    while (chatList_->count() > 0) {
+        items.push_back(chatList_->takeItem(0));
+    }
+    std::stable_sort(items.begin(), items.end(), [](const QListWidgetItem *left,
+                                                   const QListWidgetItem *right) {
+        const double leftOrder = left->data(ChatOrderRole).toDouble();
+        const double rightOrder = right->data(ChatOrderRole).toDouble();
+        if (leftOrder != rightOrder) {
+            return leftOrder > rightOrder;
+        }
+        return jsonInt64(left->data(ChatIdRole)) > jsonInt64(right->data(ChatIdRole));
+    });
+    for (QListWidgetItem *item : items) {
+        chatList_->addItem(item);
     }
 }
 
