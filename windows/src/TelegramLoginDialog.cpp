@@ -216,7 +216,7 @@ void TelegramLoginDialog::handleCurrentUser(const QJsonObject &user) {
 
     authenticated_ = true;
     status_->setText(QStringLiteral("Connected as %1").arg(info.displayName));
-    emit accountAuthenticated(info.id, info.displayName, info.phoneNumber);
+    emit accountAuthenticated(info.id, info.displayName, info.phoneNumber, client_);
     hide();
 }
 
