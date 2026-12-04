@@ -52,13 +52,13 @@ The Qt path must match the Qt version and compiler kit installed on the machine.
 ## Staged roadmap
 
 1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell — scaffold in place.
-2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, DPAPI-protected API credentials/database key, and startup restoration for saved account sessions are implemented in source. Live main chat-list loading, recent chat history, incoming message updates, and plain-text sending are now wired to the Qt UI. Next: verify against a real TDLib runtime, add account removal, message pagination, media, contacts, groups, channels, and robust chat ordering.
+2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, DPAPI-protected API credentials/database key, and startup restoration for saved account sessions are implemented in source. Live main chat-list loading, recent chat history, incoming message updates, plain-text sending, local photo/document uploads, and incoming photo-preview downloads are wired to the Qt UI. Next: verify against a real TDLib runtime, add account removal, document download/open handling, video/audio support, message pagination, contacts, groups, channels, and robust chat ordering.
 3. **Desktop UX:** replace placeholder chat list and conversation with live Telegram data; add message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
 4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
 5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
 6. **Packaging and QA:** Windows 10/11 CI, installer/portable package, updates, crash reporting, accessibility, and regression testing.
 
-Each stage is committed independently to `dev1`. The login UI, per-account DPAPI protection, and startup session restoration are implemented in source but have not yet been tested against a real TDLib runtime or Telegram account. The live chat list and basic text conversation flow are implemented in source but have not yet been compiled or tested against a real TDLib runtime/account. Media, pagination, full chat ordering, and the production plugin sandbox remain outstanding.
+Each stage is committed independently to `dev1`. The login UI, per-account DPAPI protection, and startup session restoration are implemented in source but have not yet been tested against a real TDLib runtime or Telegram account. The live chat, text, and basic media flows are implemented in source but have not yet been compiled or tested against a real TDLib runtime/account. Video/audio playback, document download/open UI, pagination, full chat ordering, and the production plugin sandbox remain outstanding.
 
 ## CI behavior
 
