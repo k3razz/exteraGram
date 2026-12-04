@@ -29,3 +29,14 @@ if(MSVC)
 else()
     target_compile_options(exteraGram PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+enable_testing()
+
+add_executable(MapPolicyTests
+    windows/tests/MapPolicyTests.cpp
+    windows/src/MapPolicy.cpp
+    windows/src/MapPolicy.h
+)
+target_link_libraries(MapPolicyTests PRIVATE Qt6::Widgets)
+target_include_directories(MapPolicyTests PRIVATE windows/src)
+add_test(NAME MapPolicyTests COMMAND MapPolicyTests)
