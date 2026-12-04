@@ -11,6 +11,8 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
 
 add_executable(exteraGram
     windows/src/main.cpp
+    windows/src/AccountStore.cpp
+    windows/src/AccountStore.h
     windows/src/MainWindow.cpp
     windows/src/MainWindow.h
     windows/src/PythonPluginHost.cpp
@@ -53,3 +55,12 @@ if(Python3_Interpreter_FOUND)
         ENVIRONMENT "PYTHONPATH=${CMAKE_SOURCE_DIR}/windows/plugins/host"
     )
 endif()
+
+add_executable(AccountStoreTests
+    windows/tests/AccountStoreTests.cpp
+    windows/src/AccountStore.cpp
+    windows/src/AccountStore.h
+)
+target_link_libraries(AccountStoreTests PRIVATE Qt6::Core)
+target_include_directories(AccountStoreTests PRIVATE windows/src)
+add_test(NAME AccountStoreTests COMMAND AccountStoreTests)
