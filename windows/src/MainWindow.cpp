@@ -105,7 +105,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(addAccountAction, &QAction::triggered, this, [this] {
         auto *dialog = new TelegramLoginDialog(accountStore_, secretStore_, dataDirectory_, this);
         connect(dialog, &TelegramLoginDialog::accountAuthenticated, this,
-                [this](const QString &, const QString &displayName, const QString &phoneNumber) {
+                [this](const QString &accountId, const QString &displayName, const QString &phoneNumber) {
+                    QString error;
+                    accountStore_->setActiveAccount(accountId, &error);
                     accountStatus_->setText(displayName.isEmpty() ? phoneNumber : displayName);
                     refreshAccountMenu();
                 });
@@ -212,7 +214,20 @@ void MainWindow::refreshAccountMenu() {
             const QString label = account.displayName.isEmpty()
                 ? account.phoneNumber : account.displayName;
             auto *accountAction = accountsMenu_->addAction(label);
-            accountAction->setEnabled(false);
+            accountAction->setCheckable(true);
+            accountAction->setChecked(account.id == accountStore_->activeAccountId());
+            connect(accountAction, &QAction::triggered, this, [this, account] {
+                QString error;
+                if (!accountStore_->setActiveAccount(account.id, &error)) {
+                    QMessageBox::warning(this, QStringLiteral("Accounts"), error);
+                    return;
+                }
+                if (accountStatus_) {
+                    accountStatus_->setText(account.displayName.isEmpty()
+                        ? account.phoneNumber : account.displayName);
+                }
+                refreshAccountMenu();
+            });
         }
     }
 }
