@@ -29,6 +29,7 @@
 #include <QPixmap>
 #include <QSettings>
 #include <QScrollBar>
+#include <QStringList>
 #include <algorithm>
 #include <vector>
 #include <QSplitter>
@@ -60,14 +61,24 @@ QString messagePreview(const QJsonObject &message) {
             .value(QStringLiteral("text")).toString();
         return caption.isEmpty() ? QStringLiteral("📷 Photo") : QStringLiteral("📷 Photo · %1").arg(caption);
     }
-    if (type == QStringLiteral("messageVideo")) return QStringLiteral("🎬 Video");
+    if (type == QStringLiteral("messageVideo")) {
+        const QString caption = content.value(QStringLiteral("caption")).toObject()
+            .value(QStringLiteral("text")).toString();
+        return caption.isEmpty() ? QStringLiteral("🎬 Video") : QStringLiteral("🎬 Video · %1").arg(caption);
+    }
+    if (type == QStringLiteral("messageAudio")) {
+        const QJsonObject audio = content.value(QStringLiteral("audio")).toObject();
+        const QString title = audio.value(QStringLiteral("title")).toString();
+        return title.isEmpty() ? QStringLiteral("🎵 Audio") : QStringLiteral("🎵 %1").arg(title);
+    }
+    if (type == QStringLiteral("messageAnimation")) return QStringLiteral("🎞 Animation");
     if (type == QStringLiteral("messageDocument")) {
         const QString name = content.value(QStringLiteral("document")).toObject()
             .value(QStringLiteral("file_name")).toString();
         return name.isEmpty() ? QStringLiteral("📎 File") : QStringLiteral("📎 %1").arg(name);
     }
     if (type == QStringLiteral("messageSticker")) return QStringLiteral("Sticker");
-    if (type == QStringLiteral("messageVoiceNote")) return QStringLiteral("Voice message");
+    if (type == QStringLiteral("messageVoiceNote")) return QStringLiteral("🎤 Voice message");
     if (type == QStringLiteral("messageLocation")) return QStringLiteral("Location");
     if (type == QStringLiteral("messageContact")) return QStringLiteral("Contact");
     return QStringLiteral("Message");
@@ -573,6 +584,7 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
         }
         historyLoading_ = false;
         const QJsonArray messages = response.value(QStringLiteral("messages")).toArray();
+        const int previousMessageCount = messageList_->count();
         if (fromMessageId == 0) {
             messageList_->clear();
             for (qsizetype index = messages.size(); index > 0; --index) {
@@ -581,6 +593,7 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
                     appendMessage(value.toObject());
                 }
             }
+            historyHasMore_ = !messages.isEmpty();
         } else {
             QScrollBar *scrollBar = messageList_->verticalScrollBar();
             const int oldValue = scrollBar->value();
@@ -591,8 +604,9 @@ void MainWindow::handleTdResponse(const QString &accountId, const QJsonObject &r
                 }
             }
             scrollBar->setValue(oldValue + (scrollBar->maximum() - oldMaximum));
+            historyHasMore_ = !messages.isEmpty()
+                && messageList_->count() > previousMessageCount;
         }
-        historyHasMore_ = messages.size() >= 50;
         loadOlderButton_->setVisible(!messages.isEmpty() || fromMessageId != 0);
         loadOlderButton_->setEnabled(historyHasMore_ && !messages.isEmpty());
         loadOlderButton_->setText(historyLoading_ ? QStringLiteral("Loading…")
@@ -683,7 +697,7 @@ void MainWindow::appendMessage(const QJsonObject &message, bool prepend) {
     item->setTextAlignment(outgoing ? (Qt::AlignRight | Qt::AlignVCenter)
                                     : (Qt::AlignLeft | Qt::AlignVCenter));
     item->setSizeHint(QSize(0, contentType == QStringLiteral("messagePhoto") ? 140 : 52));
-    if (fileId > 0 && contentType == QStringLiteral("messageDocument")) {
+    if (fileId > 0 && contentType != QStringLiteral("messagePhoto")) {
         item->setToolTip(QStringLiteral("Double-click to download and open"));
     }
     if (prepend) {
