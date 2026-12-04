@@ -37,6 +37,7 @@ public:
     void loadMainChatList();
     void requestChatHistory(qint64 chatId);
     void sendTextMessage(qint64 chatId, const QString &text);
+    void sendLocalFile(qint64 chatId, const QString &filePath);
     void logOut();
     void closeClient();
 
