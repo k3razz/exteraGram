@@ -52,7 +52,7 @@ The Qt path must match the Qt version and compiler kit installed on the machine.
 ## Staged roadmap
 
 1. **Desktop foundation:** C++20, Qt 6, CMake, app entry point, and desktop window shell — scaffold in place.
-2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, DPAPI-protected API credentials/database key, and startup restoration for saved account sessions are implemented in source. Next: verify against a real TDLib runtime, expose account switching/removal, and add chat/update synchronization, message history, sending, media, contacts, groups, and channels.
+2. **Client core:** TDLib JSON transport, authorization-state handling, local Telegram login dialog, DPAPI-protected API credentials/database key, and startup restoration for saved account sessions are implemented in source. Next: verify against a real TDLib runtime, add account removal, and implement chat/update synchronization, message history, sending, media, contacts, groups, and channels.
 3. **Desktop UX:** replace placeholder chat list and conversation with live Telegram data; add message composer, context menus, notifications, keyboard shortcuts, themes, and settings.
 4. **exteraGram parity:** inventory Android features and port them in small tested groups, including all plugin-related capabilities that can be safely expressed through the desktop API.
 5. **Plugin ecosystem:** stable Python SDK, manifests, permissions, settings UI, lifecycle, logging, compatibility checks, and process isolation.
