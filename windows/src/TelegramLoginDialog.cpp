@@ -1,16 +1,20 @@
 #include "TelegramLoginDialog.h"
 
+#include "AccountStore.h"
 #include "TdLibClient.h"
 #include "WindowsSecretStore.h"
 
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QVBoxLayout>
 #include <QJsonObject>
 #include <QUuid>
+
+#include <utility>
 
 TelegramLoginDialog::TelegramLoginDialog(AccountStore *accounts, WindowsSecretStore *secrets,
                                          QString dataDirectory, QWidget *parent)
@@ -20,7 +24,7 @@ TelegramLoginDialog::TelegramLoginDialog(AccountStore *accounts, WindowsSecretSt
       dataDirectory_(std::move(dataDirectory)) {
     setWindowTitle(QStringLiteral("Add Telegram account"));
     setMinimumWidth(420);
-    setAttribute(Qt::WA_DeleteOnClose, false);
+    setAttribute(Qt::WA_DeleteOnClose, true);
 
     auto *layout = new QVBoxLayout(this);
     status_ = new QLabel(QStringLiteral("Enter your Telegram API credentials to connect an account."), this);
@@ -38,9 +42,12 @@ TelegramLoginDialog::TelegramLoginDialog(AccountStore *accounts, WindowsSecretSt
 }
 
 TelegramLoginDialog::~TelegramLoginDialog() {
-    if (client_ && client_->isRunning() && !authenticated_) {
+    if (client_ && client_->isRunning()) {
         client_->closeClient();
-        client_->wait(3000);
+        client_->wait(5000);
+    }
+    if (!authenticated_ && secrets_ && !accountId_.isEmpty()) {
+        secrets_->deleteSecret(accountId_);
     }
 }
 
@@ -88,9 +95,11 @@ void TelegramLoginDialog::beginLogin() {
     configuration.databaseDirectory = dataDirectory_ + QStringLiteral("/tdlib/") + accountId_;
     configuration.filesDirectory = dataDirectory_ + QStringLiteral("/files/") + accountId_;
     configuration.databaseEncryptionKey = databaseKey_;
-    client_ = new TdLibClient(configuration, this);
     databaseKey_.fill('\0');
     databaseKey_.clear();
+
+    client_ = new TdLibClient(configuration, this);
+    configuration.databaseEncryptionKey.fill('\0');
 
     connect(client_, &TdLibClient::authorizationStateChanged,
             this, &TelegramLoginDialog::handleAuthorizationState);
@@ -101,7 +110,6 @@ void TelegramLoginDialog::beginLogin() {
 
     status_->setText(QStringLiteral("Connecting to Telegram…"));
     setWindowTitle(QStringLiteral("Telegram authorization"));
-    startButton:
     if (!client_->startClient(&error)) {
         showError(error);
         secrets_->deleteSecret(accountId_);
@@ -197,7 +205,7 @@ void TelegramLoginDialog::handleCurrentUser(const QJsonObject &user) {
     authenticated_ = true;
     status_->setText(QStringLiteral("Connected as %1").arg(info.displayName));
     emit accountAuthenticated(info.id, info.displayName, info.phoneNumber);
-    accept();
+    hide();
 }
 
 void TelegramLoginDialog::showError(const QString &message) {
