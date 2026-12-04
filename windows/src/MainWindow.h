@@ -33,6 +33,7 @@ private:
     void openChat(QListWidgetItem *item);
     void appendMessage(const QJsonObject &message);
     void sendCurrentMessage();
+    void attachFile();
 
     QListWidget *chatList_ = nullptr;
     QLineEdit *search_ = nullptr;
@@ -41,6 +42,7 @@ private:
     QListWidget *messageList_ = nullptr;
     QLineEdit *messageInput_ = nullptr;
     QPushButton *sendButton_ = nullptr;
+    QPushButton *attachButton_ = nullptr;
     QMenu *accountsMenu_ = nullptr;
     AccountStore *accountStore_ = nullptr;
     WindowsSecretStore *secretStore_ = nullptr;
