@@ -40,3 +40,16 @@ add_executable(MapPolicyTests
 target_link_libraries(MapPolicyTests PRIVATE Qt6::Widgets)
 target_include_directories(MapPolicyTests PRIVATE windows/src)
 add_test(NAME MapPolicyTests COMMAND MapPolicyTests)
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(
+        NAME PythonPluginHostTests
+        COMMAND ${Python3_EXECUTABLE} -m unittest discover
+                -s ${CMAKE_SOURCE_DIR}/windows/plugins/tests
+                -p test_plugin_host.py
+    )
+    set_tests_properties(PythonPluginHostTests PROPERTIES
+        ENVIRONMENT "PYTHONPATH=${CMAKE_SOURCE_DIR}/windows/plugins/host"
+    )
+endif()
