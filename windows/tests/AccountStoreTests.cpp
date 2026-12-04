@@ -5,6 +5,9 @@
 #include <QFile>
 #include <QTemporaryDir>
 
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 
 int main(int argc, char **argv) {
