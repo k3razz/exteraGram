@@ -7,7 +7,6 @@
 #include <QString>
 #include <QThread>
 
-#include <functional>
 
 class QJsonObject;
 
@@ -57,7 +56,6 @@ private:
     using DestroyFunction = void (*)(void *);
 
     void sendRequest(const QJsonObject &request);
-    void handleUpdate(const QJsonObject &update);
     void sendTdlibParameters();
     static QJsonObject request(const QString &type);
 
