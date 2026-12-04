@@ -1,7 +1,12 @@
 #include "MainWindow.h"
 
+#include "AccountStore.h"
+#include "TelegramLoginDialog.h"
+#include "WindowsSecretStore.h"
+
 #include <QAction>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -10,8 +15,10 @@
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QSettings>
 #include <QSplitter>
+#include <QStandardPaths>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -23,6 +30,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     QCoreApplication::setOrganizationName("exteraGram");
     QCoreApplication::setApplicationName("exteraGram");
     QSettings settings;
+
+    dataDirectory_ = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataDirectory_.isEmpty()) {
+        dataDirectory_ = QDir::home().filePath(QStringLiteral(".exteraGram"));
+    }
+    QDir().mkpath(dataDirectory_);
+    accountStore_ = new AccountStore(QDir(dataDirectory_).filePath(QStringLiteral("accounts.json")));
+    secretStore_ = new WindowsSecretStore(QDir(dataDirectory_).filePath(QStringLiteral("secrets")));
+    QString storageError;
+    if (!accountStore_->load(&storageError)) {
+        QMessageBox::warning(this, QStringLiteral("Account storage"),
+                             QStringLiteral("Could not load saved accounts: %1").arg(storageError));
+    }
 
     auto *appearanceMenu = menuBar()->addMenu("Appearance");
     auto *darkThemeAction = appearanceMenu->addAction("Dark theme");
@@ -47,6 +67,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                 QFrame#conversationHeader { background: #17212b; border-bottom: 1px solid #263442; }
                 QLabel#conversationTitle { color: #ffffff; font-size: 15px; font-weight: 600; }
                 QLabel#emptyState { color: #8295a8; font-size: 14px; }
+                QLabel#accountStatus { color: #8295a8; padding: 2px 4px 8px 4px; }
                 QSplitter::handle { background: #263442; }
             )");
         } else {
@@ -65,6 +86,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                 QFrame#conversationHeader { background: #ffffff; border-bottom: 1px solid #e1e6eb; }
                 QLabel#conversationTitle { color: #202b36; font-size: 15px; font-weight: 600; }
                 QLabel#emptyState { color: #7b8792; font-size: 14px; }
+                QLabel#accountStatus { color: #7b8792; padding: 2px 4px 8px 4px; }
                 QSplitter::handle { background: #e1e6eb; }
             )");
         }
@@ -74,6 +96,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         applyTheme(enabled);
         QSettings().setValue("appearance/darkTheme", enabled);
     });
+
+    accountsMenu_ = menuBar()->addMenu(QStringLiteral("Accounts"));
+    auto *addAccountAction = accountsMenu_->addAction(QStringLiteral("Add Telegram account…"));
+    connect(addAccountAction, &QAction::triggered, this, [this] {
+        auto *dialog = new TelegramLoginDialog(accountStore_, secretStore_, dataDirectory_, this);
+        connect(dialog, &TelegramLoginDialog::accountAuthenticated, this,
+                [this](const QString &, const QString &displayName, const QString &phoneNumber) {
+                    accountStatus_->setText(displayName.isEmpty() ? phoneNumber : displayName);
+                    refreshAccountMenu();
+                });
+        dialog->show();
+    });
+    refreshAccountMenu();
 
     auto *root = new QSplitter(Qt::Horizontal, this);
     root->setChildrenCollapsible(false);
@@ -90,6 +125,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *brand = new QLabel("exteraGram");
     brand->setObjectName("brand");
     sidebarLayout->addWidget(brand);
+
+    accountStatus_ = new QLabel(QStringLiteral("No active Telegram session"), sidebar);
+    accountStatus_->setObjectName("accountStatus");
+    if (accountStore_ && !accountStore_->accounts().isEmpty()) {
+        const auto saved = accountStore_->accounts();
+        const auto active = accountStore_->activeAccountId();
+        for (const auto &account : saved) {
+            if (account.id == active) {
+                accountStatus_->setText(account.displayName);
+                break;
+            }
+        }
+    }
+    sidebarLayout->addWidget(accountStatus_);
 
     search_ = new QLineEdit(sidebar);
     search_->setPlaceholderText("Search");
@@ -142,4 +191,24 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             item->setHidden(!item->text().contains(query, Qt::CaseInsensitive));
         }
     });
+}
+
+void MainWindow::refreshAccountMenu() {
+    if (!accountsMenu_ || !accountStore_) {
+        return;
+    }
+    const auto actions = accountsMenu_->actions();
+    for (int i = actions.size() - 1; i >= 1; --i) {
+        accountsMenu_->removeAction(actions.at(i));
+        delete actions.at(i);
+    }
+    if (!accountStore_->accounts().isEmpty()) {
+        accountsMenu_->addSeparator();
+        for (const auto &account : accountStore_->accounts()) {
+            const QString label = account.displayName.isEmpty()
+                ? account.phoneNumber : account.displayName;
+            auto *accountAction = accountsMenu_->addAction(label);
+            accountAction->setEnabled(false);
+        }
+    }
 }
