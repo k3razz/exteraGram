@@ -1,0 +1,253 @@
+#include "TdLibClient.h"
+
+#include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocale>
+#include <QRegularExpression>
+#include <QSysInfo>
+
+#include <utility>
+
+namespace {
+void setError(QString *target, const QString &message) {
+    if (target) {
+        *target = message;
+    }
+}
+}
+
+TdLibClient::TdLibClient(TdLibConfiguration configuration, QObject *parent)
+    : QThread(parent),
+      configuration_(std::move(configuration)),
+      library_(configuration_.libraryPath) {
+}
+
+TdLibClient::~TdLibClient() {
+    closeClient();
+    if (isRunning()) {
+        requestInterruption();
+        wait(5000);
+    }
+}
+
+bool TdLibClient::startClient(QString *error) {
+    if (isRunning()) {
+        setError(error, QStringLiteral("TDLib client is already running"));
+        return false;
+    }
+    if (configuration_.apiId <= 0 || configuration_.apiHash.trimmed().isEmpty()) {
+        setError(error, QStringLiteral("A valid Telegram API ID and API hash are required"));
+        return false;
+    }
+    if (configuration_.databaseDirectory.trimmed().isEmpty()
+        || configuration_.filesDirectory.trimmed().isEmpty()) {
+        setError(error, QStringLiteral("TDLib database and files directories are required"));
+        return false;
+    }
+    if (configuration_.databaseEncryptionKey.isEmpty()) {
+        setError(error, QStringLiteral("A database encryption key is required"));
+        return false;
+    }
+    if (!QDir().mkpath(configuration_.databaseDirectory)
+        || !QDir().mkpath(configuration_.filesDirectory)) {
+        setError(error, QStringLiteral("Cannot create TDLib data directories"));
+        return false;
+    }
+    parametersSent_ = false;
+    start();
+    return true;
+}
+
+void TdLibClient::sendPhoneNumber(const QString &phoneNumber) {
+    if (!isValidPhoneNumber(phoneNumber)) {
+        emit errorOccurred(QStringLiteral("Phone number must use international format, for example +1234567890"));
+        return;
+    }
+    auto query = request(QStringLiteral("setAuthenticationPhoneNumber"));
+    query.insert(QStringLiteral("phone_number"), phoneNumber);
+    query.insert(QStringLiteral("settings"), QJsonObject());
+    sendRequest(query);
+}
+
+void TdLibClient::submitCode(const QString &code) {
+    if (!isValidAuthenticationCode(code)) {
+        emit errorOccurred(QStringLiteral("The authentication code format is invalid"));
+        return;
+    }
+    auto query = request(QStringLiteral("checkAuthenticationCode"));
+    query.insert(QStringLiteral("code"), code);
+    sendRequest(query);
+}
+
+void TdLibClient::submitPassword(const QString &password) {
+    if (password.isEmpty()) {
+        emit errorOccurred(QStringLiteral("Password cannot be empty"));
+        return;
+    }
+    auto query = request(QStringLiteral("checkAuthenticationPassword"));
+    query.insert(QStringLiteral("password"), password);
+    sendRequest(query);
+}
+
+void TdLibClient::submitEmailAddress(const QString &email) {
+    if (email.trimmed().isEmpty() || !email.contains(QLatin1Char('@'))) {
+        emit errorOccurred(QStringLiteral("Enter a valid email address"));
+        return;
+    }
+    auto query = request(QStringLiteral("setAuthenticationEmailAddress"));
+    query.insert(QStringLiteral("email_address"), email.trimmed());
+    sendRequest(query);
+}
+
+void TdLibClient::submitEmailCode(const QString &code) {
+    if (code.trimmed().isEmpty()) {
+        emit errorOccurred(QStringLiteral("Email authentication code cannot be empty"));
+        return;
+    }
+    auto query = request(QStringLiteral("checkAuthenticationEmailCode"));
+    QJsonObject emailCode;
+    emailCode.insert(QStringLiteral("@type"), QStringLiteral("emailAddressAuthenticationCode"));
+    emailCode.insert(QStringLiteral("code"), code.trimmed());
+    query.insert(QStringLiteral("code"), emailCode);
+    sendRequest(query);
+}
+
+void TdLibClient::registerUser(const QString &firstName, const QString &lastName) {
+    if (firstName.trimmed().isEmpty()) {
+        emit errorOccurred(QStringLiteral("First name is required to register this account"));
+        return;
+    }
+    auto query = request(QStringLiteral("registerUser"));
+    query.insert(QStringLiteral("first_name"), firstName.trimmed());
+    query.insert(QStringLiteral("last_name"), lastName.trimmed());
+    query.insert(QStringLiteral("disable_notification"), false);
+    sendRequest(query);
+}
+
+void TdLibClient::logOut() {
+    sendRequest(request(QStringLiteral("logOut")));
+}
+
+void TdLibClient::closeClient() {
+    if (isRunning()) {
+        sendRequest(request(QStringLiteral("close")));
+    }
+}
+
+bool TdLibClient::isValidPhoneNumber(const QString &phoneNumber) {
+    static const QRegularExpression expression(QStringLiteral("^\\+[1-9][0-9]{4,14}$"));
+    return expression.match(phoneNumber.trimmed()).hasMatch();
+}
+
+bool TdLibClient::isValidAuthenticationCode(const QString &code) {
+    static const QRegularExpression expression(QStringLiteral("^[0-9]{3,10}$"));
+    return expression.match(code.trimmed()).hasMatch();
+}
+
+void TdLibClient::run() {
+    if (!library_.load()) {
+        emit errorOccurred(QStringLiteral("Cannot load TDLib library '%1': %2")
+                               .arg(configuration_.libraryPath, library_.errorString()));
+        return;
+    }
+
+    const auto create = reinterpret_cast<CreateFunction>(library_.resolve("td_json_client_create"));
+    sendFunction_ = reinterpret_cast<SendFunction>(library_.resolve("td_json_client_send"));
+    const auto receive = reinterpret_cast<ReceiveFunction>(library_.resolve("td_json_client_receive"));
+    const auto destroy = reinterpret_cast<DestroyFunction>(library_.resolve("td_json_client_destroy"));
+
+    if (!create || !sendFunction_ || !receive || !destroy) {
+        emit errorOccurred(QStringLiteral("TDLib library is missing one or more JSON client functions"));
+        library_.unload();
+        return;
+    }
+
+    {
+        QMutexLocker lock(&clientMutex_);
+        client_ = create();
+    }
+    if (!client_) {
+        emit errorOccurred(QStringLiteral("TDLib could not create a client instance"));
+        library_.unload();
+        return;
+    }
+
+    sendRequest(request(QStringLiteral("getAuthorizationState")));
+    bool closed = false;
+    while (!isInterruptionRequested() && !closed) {
+        const char *raw = receive(client_, 0.2);
+        if (!raw) {
+            continue;
+        }
+        const QJsonDocument document = QJsonDocument::fromJson(QByteArray(raw));
+        if (!document.isObject()) {
+            continue;
+        }
+        const QJsonObject update = document.object();
+        if (update.value(QStringLiteral("@type")).toString() == QStringLiteral("updateAuthorizationState")) {
+            const QJsonObject auth = update.value(QStringLiteral("authorization_state")).toObject();
+            const QString state = auth.value(QStringLiteral("@type")).toString();
+            emit authorizationStateChanged(state);
+            if (state == QStringLiteral("authorizationStateWaitTdlibParameters")) {
+                sendTdlibParameters();
+            } else if (state == QStringLiteral("authorizationStateClosed")) {
+                closed = true;
+            }
+        } else if (update.value(QStringLiteral("@type")).toString() == QStringLiteral("error")) {
+            const QString message = QStringLiteral("Telegram error %1: %2")
+                .arg(update.value(QStringLiteral("code")).toInt())
+                .arg(update.value(QStringLiteral("message")).toString());
+            emit errorOccurred(message);
+        }
+        emit updateReceived(update);
+    }
+
+    {
+        QMutexLocker lock(&clientMutex_);
+        client_ = nullptr;
+        sendFunction_ = nullptr;
+    }
+    destroy(client_);
+    library_.unload();
+    emit clientClosed();
+}
+
+void TdLibClient::sendRequest(const QJsonObject &query) {
+    const QByteArray json = QJsonDocument(query).toJson(QJsonDocument::Compact);
+    QMutexLocker lock(&clientMutex_);
+    if (client_ && sendFunction_) {
+        sendFunction_(client_, json.constData());
+    }
+}
+
+void TdLibClient::handleUpdate(const QJsonObject &) {
+}
+
+void TdLibClient::sendTdlibParameters() {
+    if (parametersSent_) {
+        return;
+    }
+    parametersSent_ = true;
+    auto query = request(QStringLiteral("setTdlibParameters"));
+    query.insert(QStringLiteral("database_directory"), configuration_.databaseDirectory);
+    query.insert(QStringLiteral("files_directory"), configuration_.filesDirectory);
+    query.insert(QStringLiteral("use_file_database"), true);
+    query.insert(QStringLiteral("use_chat_info_database"), true);
+    query.insert(QStringLiteral("use_message_database"), true);
+    query.insert(QStringLiteral("use_secret_chats"), true);
+    query.insert(QStringLiteral("api_id"), configuration_.apiId);
+    query.insert(QStringLiteral("api_hash"), configuration_.apiHash);
+    query.insert(QStringLiteral("system_language_code"), QLocale().name().replace(QLatin1Char('_'), QLatin1Char('-')));
+    query.insert(QStringLiteral("device_model"), QStringLiteral("Windows Desktop"));
+    query.insert(QStringLiteral("system_version"), QSysInfo::prettyProductName());
+    query.insert(QStringLiteral("application_version"), configuration_.applicationVersion);
+    query.insert(QStringLiteral("database_encryption_key"), configuration_.databaseEncryptionKey);
+    sendRequest(query);
+}
+
+QJsonObject TdLibClient::request(const QString &type) {
+    QJsonObject object;
+    object.insert(QStringLiteral("@type"), type);
+    return object;
+}
